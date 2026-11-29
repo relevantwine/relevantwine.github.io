@@ -11,12 +11,18 @@ Served at https://relevantgames.fr (custom domain, `CNAME` on the GitHub repo).
 - `style.css`: shared styles. The palette and fonts (Barlow, Barlow Condensed) are the studio logo's.
 - `circles.js`: the small spinning-rings toy in the Circles section.
 - `img/`: screenshots and icons (WebP, about 480px wide), `og.png` share card.
+- `favicon.svg`: the site icon (a real file, so Google Search can show it next to results).
+- `robots.txt`, `sitemap.xml`: for search engines. The sitemap lists both pages and the screenshots.
+
+The `<head>` of `index.html` holds the SEO tags: title, description, canonical, Open Graph / Twitter share card, and a JSON-LD block describing the studio and each game (`MobileApplication`). Don't add ratings or review counts to the JSON-LD by hand: Google treats made-up ratings as spam.
 
 ## Adding a game
 
 1. Copy one of the `<section class="game ...">` blocks in `index.html`, then add a line to the `.shelf` list in the masthead.
 2. Put 2 or 3 phone screenshots and a 256px icon in `img/` as WebP.
 3. Add the game's section to `privacy-policy.html` (ads, purchases, what is stored) and bump "Last updated".
+4. Copy one of the `MobileApplication` entries in the JSON-LD block of `index.html`. Mention the game in the meta description if it fits.
+5. In `sitemap.xml`, add the new screenshots and update `lastmod` on the pages you changed.
 
 ## Deployment
 
