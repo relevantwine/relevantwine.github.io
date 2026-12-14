@@ -5,11 +5,12 @@ Served at https://relevantgames.fr (custom domain, `CNAME` on the GitHub repo).
 
 ## Structure
 
-- `index.html`: the studio page. Masthead with the animated logo, then one section per game, each in that game's own look (Bendy Fenders, Satisfying Circles Deluxe, Sliding Penguins), house rules, contact.
+- `index.html`: the studio page. Masthead with the animated logo, then one section per game, each in that game's own look, newest first (Brushy Blocks, Bendy Fenders, Satisfying Circles Deluxe, Sliding Penguins), house rules, contact.
 - `privacy-policy.html`: the privacy policy for all the games. Play Console and AdMob link to this exact URL, so don't rename it.
 - `app-ads.txt`: AdMob publisher line. AdMob reads it at the site root. Don't edit it.
 - `style.css`: shared styles. The palette and fonts (Barlow, Barlow Condensed) are the studio logo's.
 - `circles.js`: the small spinning-rings toy in the Circles section.
+- `brushy-blocks/daily-print/`: Brushy Blocks' Daily Print browser challenge, built by `brushy_blocks/tools/marketing/build_challenge.py` (copy its output over the folder). The home page borrows its Bagel Fat One font.
 - `img/`: screenshots and icons (WebP, about 480px wide), `og.png` share card.
 - `favicon.svg`: the site icon (a real file, so Google Search can show it next to results).
 - `robots.txt`, `sitemap.xml`: for search engines. The sitemap lists both pages and the screenshots.

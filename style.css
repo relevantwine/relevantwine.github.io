@@ -183,7 +183,7 @@ a { color: inherit; }
     font-style: italic; font-weight: 800;
     clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
 }
-.ticker-track { display: flex; width: max-content; animation: ticker 48s linear infinite; }
+.ticker-track { display: flex; width: max-content; animation: ticker 64s linear infinite; }
 .ticker-track p { padding: 12px 0 12px 24px; white-space: nowrap; display: flex; align-items: center; gap: 24px; }
 .ticker-track i { width: 7px; height: 7px; background: var(--orange); border-radius: 50%; display: inline-block; }
 @keyframes ticker { to { transform: translateX(-50%); } }
@@ -218,6 +218,70 @@ a { color: inherit; }
 }
 .play-btn svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
 .play-btn:hover { transform: translateY(-2px); }
+
+/* ---------- Brushy Blocks: paint on paper ----------
+   The game's palette (scripts/common/pal.gd) and its title font, already on this site for the Daily Print page.
+   The hatching is the game's unpainted canvas. */
+@font-face {
+    font-family: 'Bagel Fat One';
+    src: url('brushy-blocks/daily-print/BagelFatOne.ttf') format('truetype');
+    font-display: swap;
+}
+.brushy {
+    --field: #faf3e6; --field-deep: #efe4cf; --b-ink: #2b2a33; --coral: #ff6b57; --b-gold: #ffc23d;
+    --p1: #ff6b57; --p2: #ffb03b; --p3: #5cd17d; --p4: #3fb5ff; --p5: #7a6cff;
+    background-color: var(--field);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 14px, rgba(43, 42, 51, 0.045) 14px 16px);
+    color: var(--b-ink);
+    border-top: 3px solid var(--ink);
+}
+.brushy .kicker { color: #8a5a3c; font-weight: 700; }
+.brushy-title {
+    font: 400 clamp(2.8rem, 9vw, 5.2rem)/1 'Bagel Fat One', var(--body);
+    color: var(--b-ink); margin-bottom: 22px;
+}
+.brushy-new {
+    display: inline-block; vertical-align: 0.6em;
+    font: 700 1rem/1 var(--body); text-transform: uppercase; letter-spacing: 0.08em;
+    background: var(--b-gold); color: var(--b-ink);
+    padding: 7px 12px; border-radius: 8px; box-shadow: 0 3px 0 #d99a1c;
+    transform: rotate(-4deg);
+}
+.brushy .pitch { font-weight: 600; }
+
+/* each row is "painted" with one of the game's block colours */
+.paint-rows { list-style: none; margin-top: 26px; display: grid; gap: 8px; }
+.paint-rows li {
+    display: grid; grid-template-columns: 7.5rem 1fr; gap: 4px 14px; align-items: baseline;
+    background: #fff; border-radius: 12px; padding: 12px 16px;
+    box-shadow: 0 4px 0 var(--field-deep);
+    border-left: 12px solid var(--c, var(--p1));
+    line-height: 1.35;
+}
+.paint-rows li:nth-child(2) { --c: var(--p2); }
+.paint-rows li:nth-child(3) { --c: var(--p4); }
+.paint-rows b { font: 400 1.15rem/1.1 'Bagel Fat One', var(--body); }
+.paint-rows span { font-size: 0.97rem; color: #4d4a52; }
+@media (max-width: 520px) {
+    .paint-rows li { grid-template-columns: 1fr; }
+}
+
+.brushy-btn {
+    background: var(--coral); color: #fff; border-radius: 16px;
+    box-shadow: 0 5px 0 #c94a3a;
+    font-weight: 700;
+}
+.brushy-btn:hover { box-shadow: 0 7px 0 #c94a3a; }
+.brushy-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #c94a3a; }
+
+.brushy-print { margin-top: 26px; font-size: 0.97rem; color: #4d4a52; max-width: 32rem; }
+.brushy-print a { color: var(--b-ink); font-weight: 700; text-decoration-color: var(--coral); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.brushy-print a:hover { color: #c94a3a; }
+
+.brushy-shots img { border-radius: 18px; border: 3px solid var(--b-ink); box-shadow: 0 6px 0 var(--field-deep); background: var(--field); }
+.brushy-shots figure:nth-child(1) { transform: rotate(-2deg) translateY(18px); }
+.brushy-shots figure:nth-child(2) { transform: translateY(-14px); }
+.brushy-shots figure:nth-child(3) { transform: rotate(2deg) translateY(18px); }
 
 /* ---------- Bendy Fenders: matchday TV graphics ---------- */
 .bendy { background: var(--orange); color: var(--ink); }

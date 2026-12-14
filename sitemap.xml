@@ -2,7 +2,10 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://relevantgames.fr/</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-14</lastmod>
+    <image:image><image:loc>https://relevantgames.fr/img/brushy-clear.webp</image:loc></image:image>
+    <image:image><image:loc>https://relevantgames.fr/img/brushy-duck.webp</image:loc></image:image>
+    <image:image><image:loc>https://relevantgames.fr/img/brushy-daily.webp</image:loc></image:image>
     <image:image><image:loc>https://relevantgames.fr/img/bendy-match.webp</image:loc></image:image>
     <image:image><image:loc>https://relevantgames.fr/img/bendy-level27.webp</image:loc></image:image>
     <image:image><image:loc>https://relevantgames.fr/img/circles-neon.webp</image:loc></image:image>
