@@ -37,6 +37,7 @@ const FR = {
   "Try an example puzzle": "Essayer un exemple",
   "Today's print · {date}": "L’estampe du jour · {date}",
   "A new print tomorrow.": "Une nouvelle estampe demain.",
+  "{days} days in a row! A new print tomorrow.": "{days} jours d’affilée ! Une nouvelle estampe demain.",
 };
 function t(text, values = {}) {
   let out = french && FR[text] ? FR[text] : text;
@@ -81,6 +82,21 @@ function decode(payload) {
     throw new Error("Invalid puzzle");
   }
   return { v: 1, date: data.date, size, palette, picture, holes, stamps, prints };
+}
+
+// Today's prints solved on this device (localStorage), for a streak: days in a row up to `date`.
+function remember(date, prints) {
+  let solved = {};
+  try { solved = JSON.parse(localStorage.getItem("brushy-daily") || "{}"); } catch { /* private mode */ }
+  solved[date] = Math.min(solved[date] ?? Infinity, prints);
+  try { localStorage.setItem("brushy-daily", JSON.stringify(solved)); } catch { /* not kept */ }
+  let days = 0;
+  const day = new Date(date + "T00:00:00Z");
+  while (solved[day.toISOString().slice(0, 10)] !== undefined) {
+    days++;
+    day.setUTCDate(day.getUTCDate() - 1);
+  }
+  return days;
 }
 
 function play(data, today = false) {
@@ -281,6 +297,11 @@ function play(data, today = false) {
     install.hidden = solved;  // the result's install card takes over
     if (solved) {
       const scores = { prints, shared: data.prints };
+      if (today) {
+        const days = remember(data.date, prints);
+        document.querySelector("#tomorrow").textContent = days >= 2
+          ? t("{days} days in a row! A new print tomorrow.", { days }) : t("A new print tomorrow.");
+      }
       comparison.textContent = data.prints === 0
         ? t("You finished in {prints} prints. Challenge a friend!", scores)
         : prints < data.prints
