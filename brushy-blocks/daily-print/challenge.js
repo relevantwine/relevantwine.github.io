@@ -27,7 +27,6 @@ const FR = {
   "You matched the shared score: {prints} prints!": "Score égalé : {prints} tampons !",
   "You finished in {prints} prints. The shared score was {shared}.": "Fini en {prints} tampons. Le score partagé était de {shared}.",
   "Brushy Blocks · Daily Print {date}": "Brushy Blocks · Estampe du jour {date}",
-  "I finished in {prints} prints. Can you match me?": "J’ai fini en {prints} tampons. Ferez-vous aussi bien ?",
   "Share sheet opened.": "Menu de partage ouvert.",
   "Share canceled.": "Partage annulé.",
   "Sharing unavailable. You can copy the link instead.": "Partage indisponible. Copiez plutôt le lien.",
@@ -37,6 +36,7 @@ const FR = {
   "Try an example puzzle": "Essayer un exemple",
   "Today's print · {date}": "L’estampe du jour · {date}",
   "A new print tomorrow.": "Une nouvelle estampe demain.",
+  "Brushy Blocks · Daily Print {date}\n{squares}  I finished in {prints} prints. Can you match me?": "Brushy Blocks · Estampe du jour {date}\n{squares}  Fini en {prints} tampons. Ferez-vous aussi bien ?",
   "{days} days in a row! A new print tomorrow.": "{days} jours d’affilée ! Une nouvelle estampe demain.",
 };
 function t(text, values = {}) {
@@ -332,11 +332,18 @@ function play(data, today = false) {
     return url;
   }
 
+  // As the app's result: the stamps in the order they went down, then the score.
+  function resultText() {
+    const squares = placements.map(({ slot }) => ["🟧", "🟩", "🟪"][slot]).join("");
+    return t("Brushy Blocks · Daily Print {date}\n{squares}  I finished in {prints} prints. Can you match me?",
+      { date: data.date, squares, prints });
+  }
+
   share.addEventListener("click", async () => {
     try {
       await navigator.share({
         title: t("Brushy Blocks · Daily Print {date}", { date: data.date }),
-        text: t("I finished in {prints} prints. Can you match me?", { prints }),
+        text: resultText(),
         url: challengeUrl().href,
       });
       shareStatus.textContent = t("Share sheet opened.");
@@ -350,7 +357,7 @@ function play(data, today = false) {
   copy.addEventListener("click", async () => {
     const url = challengeUrl();
     try {
-      await navigator.clipboard.writeText(url.href);
+      await navigator.clipboard.writeText(resultText() + "\n" + url.href);
       shareStatus.textContent = t("Challenge link copied.");
     } catch {
       history.replaceState(null, "", url);
