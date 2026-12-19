@@ -31,6 +31,7 @@ const FR = {
   "Copy the link from your address bar.": "Copiez le lien depuis la barre d’adresse.",
   "I painted {name} in {moves} moves. Can you do better?": "J’ai peint {name} en {moves} coups. Ferez-vous mieux ?",
   "Paint again": "Repeindre",
+  "Paint another picture": "Peindre une autre image",
   "225 pictures are waiting in the app.": "225 images vous attendent dans l’appli.",
   "Every line you clear paints a picture: a new one each level, a Daily Print every day, and no timer.": "Chaque ligne complétée peint une image : une nouvelle à chaque niveau, une Estampe chaque jour, et pas de chrono.",
   "Get it on Google Play": "Disponible sur Google Play",
@@ -444,7 +445,20 @@ function play(data) {
         : moves === data.moves ? t("Same as your friend: {moves} moves!", { moves })
           : t("Your friend did it in {sent}. Try again?", { sent: data.moves });
     $("share").hidden = typeof navigator.share !== "function";
+    $("next").hidden = nextPicture() === "";
   }
+
+  // The first sheet's pictures, one after another (a shared picture leads to the first of them).
+  function nextPicture() {
+    const more = (document.body.dataset.more || "").split(",").filter(Boolean);
+    const at = more.findIndex((payload) => { try { return decode(payload).name === data.name; } catch { return false; } });
+    return at < 0 ? more[0] ?? "" : more[at + 1] ?? "";
+  }
+  $("next").addEventListener("click", () => {
+    const url = new URL(location.href);
+    url.searchParams.set("p", nextPicture());
+    location.href = url.href;
+  });
 
   $("share").addEventListener("click", async () => {
     try {
