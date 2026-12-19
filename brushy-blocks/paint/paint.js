@@ -1,0 +1,468 @@
+"use strict";
+// Brushy Blocks in a browser: one shared picture, painted with the game's own rules
+// (scripts/paint/paint_board.gd, ported below; test.html replays games recorded in Godot and
+// must get the same boards). Built by tools/marketing/build_paint.py.
+
+// ── Words (English is the key; French for a browser set to French) ─────────────────────────────
+const french = (navigator.language || "").toLowerCase().startsWith("fr");
+const FR = {
+  "Paint the hidden picture": "Peignez l’image cachée",
+  "Fill a row or a column: it clears and paints its squares.": "Remplissez une ligne ou une colonne : elle se vide et peint ses cases.",
+  "Mystery picture · {size}×{size}": "Image mystère · {size}×{size}",
+  "A friend painted it in {moves} moves. Your turn!": "Un ami l’a peinte en {moves} coups. À vous !",
+  "{pct}% painted": "{pct} % peinte",
+  "{moves} moves": "{moves} coups",
+  "Stamp ready: the next piece paints through blocks.": "Tampon prêt : la pièce suivante peint à travers les blocs.",
+  "Stamp {charge}/{needed}: clear two lines to charge it.": "Tampon {charge}/{needed} : deux lignes le chargent.",
+  "Final stretch: one line charges the stamp, lines splash paint.": "Fin proche : une ligne charge le tampon, les lignes éclaboussent.",
+  "That piece doesn’t fit there.": "Cette pièce ne rentre pas ici.",
+  "Out of moves": "Plus de coups",
+  "No piece fits anymore.": "Aucune pièce ne rentre.",
+  "Clear the blocks, keep the paint": "Vider les blocs, garder la peinture",
+  "Start over": "Recommencer",
+  "{name}!": "{name} !",
+  "Painted in {moves} moves.": "Peinte en {moves} coups.",
+  "You beat your friend: {moves} moves to {sent}!": "Vous battez votre ami : {moves} coups contre {sent} !",
+  "Same as your friend: {moves} moves!": "Comme votre ami : {moves} coups !",
+  "Your friend did it in {sent}. Try again?": "Votre ami l’a fait en {sent}. Encore ?",
+  "Challenge a friend": "Défier un ami",
+  "Copy link": "Copier le lien",
+  "Link copied.": "Lien copié.",
+  "Copy the link from your address bar.": "Copiez le lien depuis la barre d’adresse.",
+  "I painted {name} in {moves} moves. Can you do better?": "J’ai peint {name} en {moves} coups. Ferez-vous mieux ?",
+  "Paint again": "Repeindre",
+  "225 pictures are waiting in the app.": "225 images vous attendent dans l’appli.",
+  "Every line you clear paints a picture: a new one each level, a Daily Print every day, and no timer.": "Chaque ligne complétée peint une image : une nouvelle à chaque niveau, une Estampe chaque jour, et pas de chrono.",
+  "Get it on Google Play": "Disponible sur Google Play",
+  "Get Brushy Blocks on Google Play": "Brushy Blocks sur Google Play",
+  "Piece {number}": "Pièce {number}",
+  "Row {row}, column {column}": "Ligne {row}, colonne {column}",
+};
+function t(text, values = {}) {
+  let out = french && FR[text] ? FR[text] : text;
+  for (const [key, value] of Object.entries(values)) out = out.replaceAll(`{${key}}`, value);
+  return out;
+}
+
+// ── Rules (paint_board.gd) ─────────────────────────────────────────────────────────────────────
+const SHAPES = [
+  [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]],
+  [[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [0, 1], [0, 2], [0, 3]],
+  [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]],
+  [[0, 0], [1, 0], [0, 1], [1, 1]],
+  [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]],
+  [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]],
+  [[0, 0], [0, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [2, 0], [0, 1]], [[0, 0], [1, 0], [1, 1], [1, 2]],
+  [[2, 0], [0, 1], [1, 1], [2, 1]], [[0, 0], [1, 0], [2, 0], [1, 1]], [[1, 0], [0, 1], [1, 1], [2, 1]],
+  [[0, 0], [1, 0], [1, 1], [2, 1]], [[1, 0], [2, 0], [0, 1], [1, 1]],
+  [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]],
+];
+const WEIGHTS = [2, 6, 6, 7, 7, 5, 5, 3, 3, 7, 2, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 3, 3, 2, 2];
+const STAMP_COST = 2;
+const FINAL_STRETCH = 0.85;
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+class Board {
+  constructor(n) {
+    this.n = n;
+    this.help = n === 6 ? 0.75 : 0.55;
+    this.ease = 0;
+    this.charge = 0;
+    this.occ = new Array(n * n).fill(0);
+    this.painted = new Array(n * n).fill(0);
+  }
+  idx(x, y) { return y * this.n + x; }
+  paintedCount() { return this.painted.reduce((a, b) => a + b, 0); }
+  inFinalStretch() { return this.paintedCount() >= this.n * this.n * FINAL_STRETCH; }
+  chargeNeeded() { return this.inFinalStretch() ? 1 : STAMP_COST; }
+  done() { return this.paintedCount() === this.n * this.n; }
+  static size(s) { return s.reduce(([w, h], [x, y]) => [Math.max(w, x + 1), Math.max(h, y + 1)], [0, 0]); }
+  canPlace(s, x, y) {
+    for (const [cx0, cy0] of s) {
+      const cx = x + cx0, cy = y + cy0;
+      if (cx < 0 || cy < 0 || cx >= this.n || cy >= this.n) return false;
+      if (this.charge < STAMP_COST && this.occ[this.idx(cx, cy)] !== 0) return false;
+    }
+    return true;
+  }
+  fitsAnywhere(s) {
+    for (let y = 0; y < this.n; y++) for (let x = 0; x < this.n; x++) if (this.canPlace(s, x, y)) return true;
+    return false;
+  }
+  linesIf(s, x, y) {
+    const add = new Set(s.map(([cx, cy]) => this.idx(x + cx, y + cy)));
+    const rows = [], cols = [];
+    for (let r = 0; r < this.n; r++) {
+      let full = true;
+      for (let c = 0; c < this.n && full; c++) { const i = this.idx(c, r); if (this.occ[i] === 0 && !add.has(i)) full = false; }
+      if (full) rows.push(r);
+    }
+    for (let c = 0; c < this.n; c++) {
+      let full = true;
+      for (let r = 0; r < this.n && full; r++) { const i = this.idx(c, r); if (this.occ[i] === 0 && !add.has(i)) full = false; }
+      if (full) cols.push(c);
+    }
+    return { rows, cols };
+  }
+  // The cells a legal drop changes: shared by the preview and the placement (stroke()).
+  stroke(s, x, y) {
+    const stamped = this.charge === STAMP_COST;
+    const lines = stamped ? { rows: [], cols: [] } : this.linesIf(s, x, y);
+    const cleared = [];
+    for (const r of lines.rows) for (let c = 0; c < this.n; c++) cleared.push([c, r]);
+    for (const c of lines.cols) for (let r = 0; r < this.n; r++) if (!lines.rows.includes(r)) cleared.push([c, r]);
+    const footprint = stamped ? s.map(([cx, cy]) => [x + cx, y + cy]) : [];
+    const newly = [...cleared, ...footprint].filter(([px, py]) => this.painted[this.idx(px, py)] === 0);
+    const splashed = [];
+    if (cleared.length && this.inFinalStretch()) {
+      const key = ([px, py]) => px + "," + py;
+      const taken = new Set(newly.map(key));
+      for (const [px, py] of cleared) {
+        for (const [dx, dy] of DIRS) {
+          const q = [px + dx, py + dy];
+          if (q[0] >= 0 && q[1] >= 0 && q[0] < this.n && q[1] < this.n && this.painted[this.idx(q[0], q[1])] === 0 && !taken.has(key(q))) {
+            taken.add(key(q));
+            splashed.push(q);
+          }
+        }
+      }
+      newly.push(...splashed);
+    }
+    return { rows: lines.rows, cols: lines.cols, cleared, footprint, newly, splashed, stamped };
+  }
+  place(s, x, y) {
+    const result = this.stroke(s, x, y);
+    if (!result.stamped) for (const [cx, cy] of s) this.occ[this.idx(x + cx, y + cy)] = 1;
+    for (const [px, py] of result.cleared) this.occ[this.idx(px, py)] = 0;
+    for (const [px, py] of result.newly) this.painted[this.idx(px, py)] = 1;
+    if (result.stamped) this.charge = 0;
+    this.charge += result.rows.length + result.cols.length;
+    if (this.charge >= this.chargeNeeded()) this.charge = STAMP_COST;
+    return result;
+  }
+  clearBlocks() { this.occ.fill(0); }
+  clone() {
+    const b = new Board(this.n);
+    Object.assign(b, { help: this.help, ease: this.ease, charge: this.charge, occ: [...this.occ], painted: [...this.painted] });
+    return b;
+  }
+  // Dealer: three shapes, preferring sets that can all be placed (and, with chance `help`, the
+  // one whose best move paints the most).
+  randomShape() {
+    const weights = WEIGHTS.map((w, i) => this.ease > 0 ? w * Math.max(0.1, 1 + this.ease * (3 - Math.min(SHAPES[i].length, 5)) * 0.5) : w);
+    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) return i; }
+    return 0;
+  }
+  shapeOk(i) { const [w, h] = Board.size(SHAPES[i]); return w <= this.n && h <= this.n && !(this.n <= 6 && i === 10); }
+  deal() {
+    let best = [], bestScore = -1;
+    const helping = Math.random() < this.help;
+    for (let tries = 0; tries < 6; tries++) {
+      const set = [];
+      while (set.length < 3) { const s = this.randomShape(); if (this.shapeOk(s)) set.push(s); }
+      const ok = this.allPlaceable(set);
+      const sc = ok ? 1 + (helping ? this.bestGain(set) : Math.random()) : 0;
+      if (sc > bestScore) { bestScore = sc; best = set; }
+      if (!helping && ok) break;
+    }
+    if (bestScore <= 0) {
+      const probe = this.clone();
+      best = [];
+      for (let k = 0; k < 3; k++) {
+        let shape = this.randomShape();
+        if (!this.shapeOk(shape) || !probe.fitsAnywhere(SHAPES[shape])) shape = 0;
+        const mv = probe.bestMove(SHAPES[shape]);
+        if (mv) probe.place(SHAPES[shape], mv.x, mv.y);
+        best.push(shape);
+      }
+      best.sort(() => Math.random() - 0.5);
+    }
+    return best;
+  }
+  allPlaceable(set) {
+    for (const order of [[0, 1, 2], [2, 1, 0]]) {
+      const b = this.clone();
+      let good = true;
+      for (const k of order) {
+        const mv = b.bestMove(SHAPES[set[k]]);
+        if (!mv) { good = false; break; }
+        b.place(SHAPES[set[k]], mv.x, mv.y);
+      }
+      if (good) return true;
+    }
+    return false;
+  }
+  bestGain(set) {
+    return Math.max(0, ...set.map((s) => this.bestMove(SHAPES[s])?.gain ?? 0));
+  }
+  // Best spot for a shape (lines and new paint, plus a snug fit until a stamp is ready).
+  bestMove(s) {
+    let best = null;
+    const [w, h] = Board.size(s);
+    for (let y = 0; y <= this.n - h; y++) {
+      for (let x = 0; x <= this.n - w; x++) {
+        if (!this.canPlace(s, x, y)) continue;
+        const st = this.stroke(s, x, y);
+        const lines = st.rows.length + st.cols.length;
+        let sc = lines * 3 + st.newly.length * 2 + Math.random() * 0.05;
+        if (this.charge < STAMP_COST) sc += this.fit(s, x, y);
+        if (!best || sc > best.score) best = { x, y, score: sc, gain: lines * 2 + st.newly.length };
+      }
+    }
+    return best;
+  }
+  fit(s, x, y) {
+    const n = this.n, w = n + 2;
+    const pad = new Array(w * w).fill(1);
+    for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) pad[(yy + 1) * w + xx + 1] = this.occ[yy * n + xx] ? 1 : 0;
+    const cells = s.map(([cx, cy]) => (y + cy + 1) * w + x + cx + 1);
+    for (const j of cells) pad[j] = 2;
+    let snug = 0, holes = 0;
+    for (const j of cells) {
+      for (const o of [1, -1, w, -w]) {
+        const q = j + o;
+        if (pad[q] === 1) snug++;
+        else if (pad[q] === 0 && pad[q + 1] && pad[q - 1] && pad[q + w] && pad[q - w]) holes++;
+      }
+    }
+    return snug * 0.35 - holes * 1.5;
+  }
+}
+
+// ── The page ───────────────────────────────────────────────────────────────────────────────────
+function decode(payload) {
+  if (!payload || !/^[A-Za-z0-9_-]{1,4096}$/.test(payload)) throw new Error("Invalid link");
+  const json = new TextDecoder().decode(Uint8Array.from(atob(payload.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+  const data = JSON.parse(json);
+  const { size, palette, picture } = data;
+  if (!Number.isInteger(size) || size < 6 || size > 10 || !Array.isArray(palette) || palette.length > 26
+    || !palette.every((c) => typeof c === "string" && /^[\da-f]{6}$/.test(c))
+    || typeof picture !== "string" || picture.length !== size * size
+    || [...picture].some((l) => l.charCodeAt(0) < 65 || l.charCodeAt(0) >= 65 + palette.length)) throw new Error("Invalid picture");
+  return { level: Number(data.level) || 0, name: String(data.name || ""), fr: String(data.fr || data.name || ""),
+    size, palette, picture, moves: Math.max(0, Number(data.moves) || 0) };
+}
+
+function play(data) {
+  const n = data.size;
+  const $ = (id) => document.getElementById(id);
+  const boardEl = $("board"), trayEl = $("tray");
+  const colorAt = (i) => "#" + data.palette[data.picture.charCodeAt(i) - 65];
+  const name = french ? data.fr : data.name;
+  let board, tray, moves, ease = 0, continued, selected = -1, drag = null, preview = null, message = "";
+
+  $("subtitle").textContent = data.moves > 0
+    ? t("A friend painted it in {moves} moves. Your turn!", { moves: data.moves })
+    : t("Mystery picture · {size}×{size}", { size: n });
+  boardEl.style.setProperty("--size", n);
+  const cells = [];
+  for (let i = 0; i < n * n; i++) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.style.setProperty("--paint", colorAt(i));
+    cell.setAttribute("aria-label", t("Row {row}, column {column}", { row: Math.floor(i / n) + 1, column: (i % n) + 1 }));
+    cell.addEventListener("click", () => { if (selected >= 0 && !drag) drop(selected, i % n, Math.floor(i / n)); });
+    boardEl.append(cell);
+    cells.push(cell);
+  }
+
+  function start() {
+    board = new Board(n);
+    board.ease = ease;
+    moves = 0;
+    continued = false;
+    tray = [null, null, null];
+    deal();
+  }
+
+  function deal() {
+    tray = board.deal();
+    render();
+  }
+
+  function stuck() {
+    return !board.done() && tray.every((s) => s === null || !board.fitsAnywhere(SHAPES[s]));
+  }
+
+  function drop(slot, x, y) {
+    const shape = SHAPES[tray[slot]];
+    if (!board.canPlace(shape, x, y)) {
+      message = t("That piece doesn’t fit there.");
+      render();
+      return false;
+    }
+    const result = board.place(shape, x, y);
+    for (const [px, py] of result.newly) cells[board.idx(px, py)].classList.add("pop");
+    setTimeout(() => cells.forEach((c) => c.classList.remove("pop")), 260);
+    tray[slot] = null;
+    selected = -1;
+    moves++;
+    message = "";
+    if (!board.done() && tray.every((s) => s === null)) deal();
+    render();
+    return true;
+  }
+
+  function render() {
+    const won = board.done();
+    const final = board.inFinalStretch() && !won;
+    const ghost = new Set(), lines = new Set();
+    if (preview && tray[preview.slot] !== null) {
+      const shape = SHAPES[tray[preview.slot]];
+      if (board.canPlace(shape, preview.x, preview.y)) {
+        for (const [cx, cy] of shape) ghost.add(board.idx(preview.x + cx, preview.y + cy));
+        const st = board.stroke(shape, preview.x, preview.y);
+        for (const [px, py] of [...st.cleared, ...st.splashed]) lines.add(board.idx(px, py));
+      }
+    }
+    cells.forEach((cell, i) => {
+      cell.classList.toggle("painted", board.painted[i] === 1);
+      cell.classList.toggle("block", board.occ[i] !== 0 && !won);
+      cell.classList.toggle("final", final && board.painted[i] === 0);
+      cell.classList.toggle("ghost", ghost.has(i));
+      cell.classList.toggle("line", lines.has(i));
+    });
+    boardEl.classList.toggle("won", won);
+    const pct = Math.round(100 * board.paintedCount() / (n * n));
+    $("bar").style.width = pct + "%";
+    $("pct").textContent = t("{pct}% painted", { pct });
+    $("moves").textContent = t("{moves} moves", { moves });
+    const ready = board.charge === STAMP_COST;
+    $("meter").classList.toggle("ready", ready);
+    $("meter").textContent = message || (ready ? t("Stamp ready: the next piece paints through blocks.")
+      : final ? t("Final stretch: one line charges the stamp, lines splash paint.")
+        : t("Stamp {charge}/{needed}: clear two lines to charge it.", { charge: board.charge, needed: board.chargeNeeded() }));
+    trayEl.replaceChildren(...tray.map((s, slot) => slotButton(s, slot, ready)));
+    const isStuck = stuck();
+    $("stuck").hidden = !isStuck;
+    $("keep").hidden = continued;
+    $("play").hidden = won;
+    $("won").hidden = !won;
+    if (won) showWin();
+  }
+
+  function slotButton(s, slot, ready) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "slot";
+    button.setAttribute("aria-label", t("Piece {number}", { number: slot + 1 }));
+    if (s === null) { button.disabled = true; return button; }
+    button.classList.toggle("selected", selected === slot);
+    button.classList.toggle("stamp", ready);
+    const graphic = shapeGraphic(SHAPES[s]);
+    graphic.style.setProperty("--cell", `min(1.1rem, ${(4.9 / Math.max(...Board.size(SHAPES[s]))).toFixed(2)}rem)`);
+    button.append(graphic);
+    button.addEventListener("click", () => { if (!drag) { selected = selected === slot ? -1 : slot; render(); } });
+    button.addEventListener("pointerdown", (event) => startDrag(event, slot));
+    return button;
+  }
+
+  function shapeGraphic(shape) {
+    const graphic = document.createElement("span");
+    graphic.className = "shape";
+    for (const [x, y] of shape) {
+      const tile = document.createElement("span");
+      tile.className = "tile";
+      tile.style.gridArea = `${y + 1} / ${x + 1}`;
+      graphic.append(tile);
+    }
+    return graphic;
+  }
+
+  // Dragging: the piece rides above the finger (on touch) so the finger never hides the board.
+  function startDrag(event, slot) {
+    if (event.button > 0) return;
+    const shape = SHAPES[tray[slot]];
+    const [w, h] = Board.size(shape);
+    const floating = shapeGraphic(shape);
+    floating.classList.add("floating");
+    if (board.charge === STAMP_COST) floating.classList.add("stamp");
+    document.body.append(floating);
+    drag = { slot, floating, w, h, moved: false, sx: event.clientX, sy: event.clientY, touch: event.pointerType !== "mouse" };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* a synthetic pointer (ui test) */ }
+    event.currentTarget.addEventListener("pointermove", moveDrag);
+    event.currentTarget.addEventListener("pointerup", endDrag, { once: true });
+    event.currentTarget.addEventListener("pointercancel", endDrag, { once: true });
+    moveDrag(event);
+  }
+
+  function cellSize() { return cells[1].getBoundingClientRect().left - cells[0].getBoundingClientRect().left; }
+
+  function moveDrag(event) {
+    if (!drag) return;
+    drag.moved ||= Math.hypot(event.clientX - drag.sx, event.clientY - drag.sy) > 8;
+    const size = cellSize();
+    const left = event.clientX - drag.w * size / 2;
+    const top = event.clientY - drag.h * size / 2 - (drag.touch ? size * 1.6 : 0);
+    Object.assign(drag.floating.style, { left: left + "px", top: top + "px" });
+    drag.floating.style.setProperty("--cell", size - 3 + "px");
+    const origin = cells[0].getBoundingClientRect();
+    const x = Math.round((left - origin.left) / size), y = Math.round((top - origin.top) / size);
+    const inside = x > -drag.w && y > -drag.h && x < n && y < n;
+    preview = drag.moved && inside ? { slot: drag.slot, x, y } : null;
+    render();
+  }
+
+  function endDrag(event) {
+    event.currentTarget.removeEventListener("pointermove", moveDrag);
+    const was = drag;
+    drag = null;
+    was.floating.remove();
+    const target = preview;
+    preview = null;
+    if (was.moved && target) drop(target.slot, target.x, target.y);
+    else render();
+  }
+
+  $("keep").addEventListener("click", () => { continued = true; board.clearBlocks(); deal(); });
+  $("retry").addEventListener("click", () => { ease = Math.min(1, ease + 0.5); start(); });
+  $("again").addEventListener("click", () => start());
+
+  function shareUrl() {
+    const url = new URL(location.href);
+    const json = JSON.stringify({ v: 1, level: data.level, name: data.name, fr: data.fr, size: n, palette: data.palette, picture: data.picture, moves });
+    const bytes = new TextEncoder().encode(json);
+    url.searchParams.set("p", btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+    url.hash = "";
+    return url;
+  }
+
+  function showWin() {
+    $("title").textContent = t("{name}!", { name });
+    $("result").textContent = data.moves === 0 ? t("Painted in {moves} moves.", { moves })
+      : moves < data.moves ? t("You beat your friend: {moves} moves to {sent}!", { moves, sent: data.moves })
+        : moves === data.moves ? t("Same as your friend: {moves} moves!", { moves })
+          : t("Your friend did it in {sent}. Try again?", { sent: data.moves });
+    $("share").hidden = typeof navigator.share !== "function";
+  }
+
+  $("share").addEventListener("click", async () => {
+    try {
+      await navigator.share({ title: "Brushy Blocks", text: t("I painted {name} in {moves} moves. Can you do better?", { name, moves }), url: shareUrl().href });
+    } catch { /* closed */ }
+  });
+  $("copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl().href);
+      $("share-status").textContent = t("Link copied.");
+    } catch {
+      history.replaceState(null, "", shareUrl());
+      $("share-status").textContent = t("Copy the link from your address bar.");
+    }
+  });
+
+  start();
+  return { board: () => board, tray: () => tray, moves: () => moves };
+}
+
+if (!window.PAINT_TEST) {
+  if (french) {
+    document.documentElement.lang = "fr";
+    for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.textContent.trim());
+  }
+  const query = new URLSearchParams(location.search);
+  let data;
+  try { data = decode(query.get("p") ?? document.body.dataset.sample); } catch { data = decode(document.body.dataset.sample); }
+  window.PAINT_GAME = play(data);
+}

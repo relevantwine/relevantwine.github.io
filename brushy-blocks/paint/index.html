@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf3e6">
+  <meta name="description" content="Clear lines to paint a hidden pixel picture. Play a Brushy Blocks picture in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Paint the hidden picture · Brushy Blocks">
+  <meta property="og:description" content="Every line you clear paints part of a hidden picture. Can you reveal it?">
+  <meta property="og:image" content="https://relevantgames.fr/brushy-blocks/paint/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Paint the hidden picture · Brushy Blocks</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="paint.css">
+  <script defer src="paint.js"></script>
+</head>
+<body data-sample="eyJmciI6IkNPRVVSIiwibGV2ZWwiOjIsIm1vdmVzIjowLCJuYW1lIjoiSEVBUlQiLCJwYWxldHRlIjpbImZmYzZhNSIsImZmNWE1ZiIsImZmZmZmZiJdLCJwaWN0dXJlIjoiQUFBQUFBQUJCQUJCQkJCQkJCQkNCQkJCQUJCQkJBQUFCQkFBIiwic2l6ZSI6NiwidiI6MX0">
+  <main>
+    <header>
+      <p class="brand">Brushy Blocks</p>
+      <p id="subtitle" class="subtitle"></p>
+      <h1 data-i18n>Paint the hidden picture</h1>
+      <p class="rule" data-i18n>Fill a row or a column: it clears and paints its squares.</p>
+    </header>
+    <section class="hud" aria-live="polite">
+      <div class="progress"><div id="bar"></div></div>
+      <p><span id="pct"></span> · <span id="moves"></span></p>
+    </section>
+    <div id="board" aria-label="Picture grid"></div>
+    <section id="play">
+      <p id="meter" role="status"></p>
+      <div id="tray" aria-label="Pieces"></div>
+      <div id="stuck" class="card" hidden>
+        <p class="card-title" data-i18n>Out of moves</p>
+        <p data-i18n>No piece fits anymore.</p>
+        <button id="keep" type="button" class="gold" data-i18n>Clear the blocks, keep the paint</button>
+        <button id="retry" type="button" data-i18n>Start over</button>
+      </div>
+    </section>
+    <section id="won" hidden>
+      <p id="title" class="title"></p>
+      <p id="result"></p>
+      <button id="share" type="button" class="gold" hidden data-i18n>Challenge a friend</button>
+      <button id="copy" type="button" data-i18n>Copy link</button>
+      <button id="again" type="button" data-i18n>Paint again</button>
+      <p id="share-status" role="status"></p>
+      <div class="card promo">
+        <p class="card-title" data-i18n>225 pictures are waiting in the app.</p>
+        <p data-i18n>Every line you clear paints a picture: a new one each level, a Daily Print every day, and no timer.</p>
+        <a class="promo-button" data-i18n href="https://play.google.com/store/apps/details?id=com.relevantwine.brushyblocks&amp;utm_source=player_share&amp;utm_campaign=paint_web">Get it on Google Play</a>
+      </div>
+    </section>
+    <a class="install" data-i18n href="https://play.google.com/store/apps/details?id=com.relevantwine.brushyblocks&amp;utm_source=player_share&amp;utm_campaign=paint_web">Get Brushy Blocks on Google Play</a>
+    <noscript>Enable JavaScript to paint in your browser.</noscript>
+  </main>
+</body>
+</html>
