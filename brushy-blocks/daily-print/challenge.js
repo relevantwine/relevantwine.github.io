@@ -1,5 +1,50 @@
 "use strict";
 
+// French for a browser set to French (the game's own table is scripts/common/lang_fr.gd); the
+// English text is the key, and {name} placeholders are filled in by t().
+const french = (navigator.language || "").toLowerCase().startsWith("fr");
+const FR = {
+  "Can you fit all three?": "Les trois tiendront-ils ?",
+  "Drag a stamp, or select it and tap a blank square.": "Glissez un tampon, ou touchez-le puis une case blanche.",
+  "Undo last print": "Annuler le dernier",
+  "Share your result": "Partager mon résultat",
+  "Copy challenge link": "Copier le lien du défi",
+  "Every line you clear paints a picture.": "Chaque ligne complétée peint une image.",
+  "Brushy Blocks is a cozy block puzzle with 225 pixel pictures to reveal, a new Daily Print every day, and no timer.": "Brushy Blocks est un puzzle de blocs tout doux : 225 images en pixel art à révéler, une nouvelle Estampe du jour chaque jour, et pas de chrono.",
+  "Get it on Google Play": "Disponible sur Google Play",
+  "Get Brushy Blocks on Google Play": "Brushy Blocks sur Google Play",
+  "{date} · Shared score {prints} prints": "{date} · Score partagé : {prints} tampons",
+  "Can you match {prints} prints?": "Égalerez-vous ses {prints} tampons ?",
+  "Row {row}, column {column}": "Ligne {row}, colonne {column}",
+  "Stamp {number}": "Tampon {number}",
+  "Fit the entire stamp inside the blank squares.": "Placez tout le tampon sur les cases blanches.",
+  "Place the marked tile on a blank square.": "Posez la case marquée sur une case blanche.",
+  "{placed} of 3 stamps placed": "{placed} sur 3 tampons posés",
+  "Picture complete in {prints} prints.": "Image finie en {prints} tampons.",
+  "You finished in {prints} prints. Challenge a friend!": "Fini en {prints} tampons. Défiez un ami !",
+  "You beat the shared score: {prints} to {shared} prints!": "Score battu : {prints} tampons contre {shared} !",
+  "You matched the shared score: {prints} prints!": "Score égalé : {prints} tampons !",
+  "You finished in {prints} prints. The shared score was {shared}.": "Fini en {prints} tampons. Le score partagé était de {shared}.",
+  "Brushy Blocks · Daily Print {date}": "Brushy Blocks · Estampe du jour {date}",
+  "I finished in {prints} prints. Can you match me?": "J’ai fini en {prints} tampons. Ferez-vous aussi bien ?",
+  "Share sheet opened.": "Menu de partage ouvert.",
+  "Share canceled.": "Partage annulé.",
+  "Sharing unavailable. You can copy the link instead.": "Partage indisponible. Copiez plutôt le lien.",
+  "Challenge link copied.": "Lien du défi copié.",
+  "Copy the challenge link from your address bar.": "Copiez le lien du défi depuis la barre d’adresse.",
+  "This challenge link couldn’t open.": "Ce lien de défi ne s’ouvre pas.",
+  "Try an example puzzle": "Essayer un exemple",
+};
+function t(text, values = {}) {
+  let out = french && FR[text] ? FR[text] : text;
+  for (const [key, value] of Object.entries(values)) out = out.replaceAll(`{${key}}`, value);
+  return out;
+}
+if (french) {
+  document.documentElement.lang = "fr";
+  for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.textContent.trim());
+}
+
 const inks = ["#de684d", "#498c77", "#7774ad"];
 const board = document.querySelector("#board");
 const tray = document.querySelector("#tray");
@@ -52,10 +97,10 @@ function play(data) {
   share.hidden = typeof navigator.share !== "function";
 
   document.querySelector("#date").textContent = data.prints > 0
-    ? `${data.date} · Shared score ${data.prints} prints`
+    ? t("{date} · Shared score {prints} prints", { date: data.date, prints: data.prints })
     : data.date;
   if (data.prints > 0) {
-    document.querySelector("h1").textContent = `Can you match ${data.prints} prints?`;
+    document.querySelector("h1").textContent = t("Can you match {prints} prints?", { prints: data.prints });
   }
   board.style.setProperty("--size", size);
 
@@ -65,7 +110,7 @@ function play(data) {
     cell.type = "button";
     cell.className = "cell";
     cell.dataset.index = index;
-    cell.setAttribute("aria-label", `Row ${y + 1}, column ${x + 1}`);
+    cell.setAttribute("aria-label", t("Row {row}, column {column}", { row: y + 1, column: x + 1 }));
     cell.style.setProperty("--paint", "#" + palette[picture.charCodeAt(index) - 65]);
     cell.addEventListener("click", (event) => {
       if (!place(index) || event.detail !== 0) return;
@@ -80,7 +125,7 @@ function play(data) {
     const button = document.createElement("button");
     button.className = "stamp";
     button.type = "button";
-    button.setAttribute("aria-label", `Stamp ${slot + 1}`);
+    button.setAttribute("aria-label", t("Stamp {number}", { number: slot + 1 }));
     button.style.setProperty("--ink", inks[slot]);
     const graphic = document.createElement("span");
     graphic.className = "shape";
@@ -205,7 +250,7 @@ function play(data) {
       prints += 1;
       message = "";
     } else {
-      message = "Fit the entire stamp inside the blank squares.";
+      message = t("Fit the entire stamp inside the blank squares.");
     }
     render();
     return tiles.length > 0;
@@ -231,17 +276,18 @@ function play(data) {
     result.hidden = !solved;
     install.hidden = solved;  // the result's install card takes over
     if (solved) {
+      const scores = { prints, shared: data.prints };
       comparison.textContent = data.prints === 0
-        ? `You finished in ${prints} prints. Challenge a friend!`
+        ? t("You finished in {prints} prints. Challenge a friend!", scores)
         : prints < data.prints
-          ? `You beat the shared score: ${prints} to ${data.prints} prints!`
+          ? t("You beat the shared score: {prints} to {shared} prints!", scores)
           : prints === data.prints
-            ? `You matched the shared score: ${prints} prints!`
-            : `You finished in ${prints} prints. The shared score was ${data.prints}.`;
+            ? t("You matched the shared score: {prints} prints!", scores)
+            : t("You finished in {prints} prints. The shared score was {shared}.", scores);
     }
     const text = solved
-      ? `Picture complete in ${prints} prints.`
-      : message || (selected >= 0 ? "Place the marked tile on a blank square." : `${placements.length} of 3 stamps placed`);
+      ? t("Picture complete in {prints} prints.", { prints })
+      : message || (selected >= 0 ? t("Place the marked tile on a blank square.") : t("{placed} of 3 stamps placed", { placed: placements.length }));
     if (status.textContent !== text) status.textContent = text;
   }
 
@@ -264,15 +310,15 @@ function play(data) {
   share.addEventListener("click", async () => {
     try {
       await navigator.share({
-        title: `Brushy Blocks · Daily Print ${data.date}`,
-        text: `I finished in ${prints} prints. Can you match me?`,
+        title: t("Brushy Blocks · Daily Print {date}", { date: data.date }),
+        text: t("I finished in {prints} prints. Can you match me?", { prints }),
         url: challengeUrl().href,
       });
-      shareStatus.textContent = "Share sheet opened.";
+      shareStatus.textContent = t("Share sheet opened.");
     } catch (error) {
       shareStatus.textContent = error?.name === "AbortError"
-        ? "Share canceled."
-        : "Sharing unavailable. You can copy the link instead.";
+        ? t("Share canceled.")
+        : t("Sharing unavailable. You can copy the link instead.");
     }
   });
 
@@ -280,10 +326,10 @@ function play(data) {
     const url = challengeUrl();
     try {
       await navigator.clipboard.writeText(url.href);
-      shareStatus.textContent = "Challenge link copied.";
+      shareStatus.textContent = t("Challenge link copied.");
     } catch {
       history.replaceState(null, "", url);
-      shareStatus.textContent = "Copy the challenge link from your address bar.";
+      shareStatus.textContent = t("Copy the challenge link from your address bar.");
     }
   });
 
@@ -297,11 +343,11 @@ try {
   const fragment = new URLSearchParams(location.hash.slice(1));
   play(decode(query.get("p") ?? fragment.get("p") ?? document.body.dataset.sample));
 } catch (error) {
-  document.querySelector("h1").textContent = "This challenge link couldn’t open.";
+  document.querySelector("h1").textContent = t("This challenge link couldn’t open.");
   document.querySelector("#instruction").textContent = "";
   document.querySelector(".paper").hidden = true;
   const sample = document.createElement("a");
   sample.href = location.pathname;
-  sample.textContent = "Try an example puzzle";
+  sample.textContent = t("Try an example puzzle");
   document.querySelector("header").append(sample);
 }
