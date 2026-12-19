@@ -33,6 +33,7 @@ const FR = {
   "Paint again": "Repeindre",
   "Paint another picture": "Peindre une autre image",
   "225 pictures are waiting in the app.": "225 images vous attendent dans l’appli.",
+  "You’ve painted {done} of the first {count} pictures. {more} more are waiting in the app.": "Vous avez peint {done} des {count} premières images. {more} autres vous attendent dans l’appli.",
   "Every line you clear paints a picture: a new one each level, a Daily Print every day, and no timer.": "Chaque ligne complétée peint une image : une nouvelle à chaque niveau, une Estampe chaque jour, et pas de chrono.",
   "Get it on Google Play": "Disponible sur Google Play",
   "Get Brushy Blocks on Google Play": "Brushy Blocks sur Google Play",
@@ -229,6 +230,16 @@ class Board {
     }
     return snug * 0.35 - holes * 1.5;
   }
+}
+
+// Pictures painted on this device (localStorage), by name.
+function painted() {
+  try { return JSON.parse(localStorage.getItem("brushy-painted") || "[]"); } catch { return []; }
+}
+function remember(name) {
+  const names = painted();
+  if (!names.includes(name)) names.push(name);
+  try { localStorage.setItem("brushy-painted", JSON.stringify(names)); } catch { /* not kept */ }
 }
 
 // ── The page ───────────────────────────────────────────────────────────────────────────────────
@@ -439,6 +450,12 @@ function play(data) {
   }
 
   function showWin() {
+    remember(data.name);
+    const done = samples().filter((sample) => painted().includes(sample.name)).length;
+    if (done > 0) {
+      $("promo-title").textContent = t("You’ve painted {done} of the first {count} pictures. {more} more are waiting in the app.",
+        { done, count: samples().length, more: 225 - done });
+    }
     $("title").textContent = t("{name}!", { name });
     $("result").textContent = data.moves === 0 ? t("Painted in {moves} moves.", { moves })
       : moves < data.moves ? t("You beat your friend: {moves} moves to {sent}!", { moves, sent: data.moves })
@@ -449,10 +466,17 @@ function play(data) {
   }
 
   // The first sheet's pictures, one after another (a shared picture leads to the first of them).
+  // The first sheet's pictures not yet painted on this device, in order after this one.
+  function samples() {
+    return (document.body.dataset.more || "").split(",").filter(Boolean)
+      .map((payload) => { try { return { payload, name: decode(payload).name }; } catch { return null; } })
+      .filter(Boolean);
+  }
   function nextPicture() {
-    const more = (document.body.dataset.more || "").split(",").filter(Boolean);
-    const at = more.findIndex((payload) => { try { return decode(payload).name === data.name; } catch { return false; } });
-    return at < 0 ? more[0] ?? "" : more[at + 1] ?? "";
+    const more = samples();
+    const at = more.findIndex((sample) => sample.name === data.name);
+    const order = [...more.slice(at + 1), ...more.slice(0, Math.max(at, 0))];
+    return order.find((sample) => !painted().includes(sample.name))?.payload ?? "";
   }
   $("next").addEventListener("click", () => {
     const url = new URL(location.href);
