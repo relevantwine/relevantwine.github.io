@@ -35,6 +35,8 @@ const FR = {
   "Copy the challenge link from your address bar.": "Copiez le lien du défi depuis la barre d’adresse.",
   "This challenge link couldn’t open.": "Ce lien de défi ne s’ouvre pas.",
   "Try an example puzzle": "Essayer un exemple",
+  "Today's print · {date}": "L’estampe du jour · {date}",
+  "A new print tomorrow.": "Une nouvelle estampe demain.",
 };
 function t(text, values = {}) {
   let out = french && FR[text] ? FR[text] : text;
@@ -81,7 +83,7 @@ function decode(payload) {
   return { v: 1, date: data.date, size, palette, picture, holes, stamps, prints };
 }
 
-function play(data) {
+function play(data, today = false) {
   const { size, palette, picture, holes, stamps } = data;
   const points = (index) => [index % size, Math.floor(index / size)];
   const blank = new Set(holes);
@@ -97,7 +99,7 @@ function play(data) {
 
   share.hidden = typeof navigator.share !== "function";
 
-  document.querySelector("#date").textContent = data.prints > 0
+  document.querySelector("#date").textContent = today ? t("Today's print · {date}", { date: data.date }) : data.prints > 0
     ? t("{date} · Shared score {prints} prints", { date: data.date, prints: data.prints })
     : data.date;
   if (data.prints > 0) {
@@ -275,6 +277,7 @@ function play(data) {
     }
     undo.disabled = !placements.length || solved;
     result.hidden = !solved;
+    document.querySelector("#tomorrow").hidden = !today;
     install.hidden = solved;  // the result's install card takes over
     if (solved) {
       const scores = { prints, shared: data.prints };
@@ -342,7 +345,10 @@ window.addEventListener("hashchange", () => location.reload());
 try {
   const query = new URLSearchParams(location.search);
   const fragment = new URLSearchParams(location.hash.slice(1));
-  play(decode(query.get("p") ?? fragment.get("p") ?? document.body.dataset.sample));
+  // A shared link plays what was shared; without one, today's print (UTC, as in the app).
+  const shared = query.get("p") ?? fragment.get("p");
+  const todays = window.DAILY?.[new Date().toISOString().slice(0, 10)];
+  play(decode(shared ?? todays ?? document.body.dataset.sample), !shared && !!todays);
 } catch (error) {
   document.querySelector("h1").textContent = t("This challenge link couldn’t open.");
   document.querySelector("#instruction").textContent = "";
