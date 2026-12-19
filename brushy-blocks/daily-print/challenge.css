@@ -117,3 +117,5 @@ button:focus-visible, a:focus-visible { outline: 3px solid #34312d; outline-offs
   text-decoration: none;
 }
 .promo-button:active { transform: translateY(.25rem); box-shadow: 0 .1rem #b84a3c; }
+.promo-more { margin: 1rem 0 0; }
+.promo-more a { color: #685e52; text-underline-offset: .25em; }

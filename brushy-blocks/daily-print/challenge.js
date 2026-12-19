@@ -13,6 +13,7 @@ const FR = {
   "Brushy Blocks is a cozy block puzzle with 225 pixel pictures to reveal, a new Daily Print every day, and no timer.": "Brushy Blocks est un puzzle de blocs tout doux : 225 images en pixel art à révéler, une nouvelle Estampe du jour chaque jour, et pas de chrono.",
   "Get it on Google Play": "Disponible sur Google Play",
   "Get Brushy Blocks on Google Play": "Brushy Blocks sur Google Play",
+  "Or paint a hidden picture in your browser": "Ou peignez une image cachée dans votre navigateur",
   "{date} · Shared score {prints} prints": "{date} · Score partagé : {prints} tampons",
   "Can you match {prints} prints?": "Égalerez-vous ses {prints} tampons ?",
   "Row {row}, column {column}": "Ligne {row}, colonne {column}",
