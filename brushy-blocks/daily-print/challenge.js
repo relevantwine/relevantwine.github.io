@@ -36,7 +36,10 @@ const FR = {
   "Try an example puzzle": "Essayer un exemple",
   "Today's print · {date}": "L’estampe du jour · {date}",
   "A new print tomorrow.": "Une nouvelle estampe demain.",
-  "Brushy Blocks · Daily Print {date}\n{squares}  I finished in {prints} prints. Can you match me?": "Brushy Blocks · Estampe du jour {date}\n{squares}  Fini en {prints} tampons. Ferez-vous aussi bien ?",
+  "Brushy Blocks · {edition} {date}\n{squares}  I finished in {prints} prints. Can you match me?": "Brushy Blocks · {edition} {date}\n{squares}  Fini en {prints} tampons. Ferez-vous aussi bien ?",
+  "Brushy Blocks · {edition} {date}": "Brushy Blocks · {edition} {date}",
+  "Daily Print": "Estampe du jour",
+  "Weekend Print": "Estampe du week-end",
   "{days} days in a row! A new print tomorrow.": "{days} jours d’affilée ! Une nouvelle estampe demain.",
 };
 function t(text, values = {}) {
@@ -82,6 +85,12 @@ function decode(payload) {
     throw new Error("Invalid puzzle");
   }
   return { v: 1, date: data.date, size, palette, picture, holes, stamps, prints };
+}
+
+// As the app's DailyPrint.is_weekend(): from 2026-12-07 UTC, Saturdays and Sundays are Weekend Prints.
+function edition(date) {
+  const day = Math.floor(Date.parse(date + "T00:00:00Z") / 86400000);
+  return t(day >= 20794 && [2, 3].includes(((day % 7) + 7) % 7) ? "Weekend Print" : "Daily Print");
 }
 
 // Today's prints solved on this device (localStorage), for a streak: days in a row up to `date`.
@@ -335,14 +344,14 @@ function play(data, today = false) {
   // As the app's result: the stamps in the order they went down, then the score.
   function resultText() {
     const squares = placements.map(({ slot }) => ["🟧", "🟩", "🟪"][slot]).join("");
-    return t("Brushy Blocks · Daily Print {date}\n{squares}  I finished in {prints} prints. Can you match me?",
-      { date: data.date, squares, prints });
+    return t("Brushy Blocks · {edition} {date}\n{squares}  I finished in {prints} prints. Can you match me?",
+      { edition: edition(data.date), date: data.date, squares, prints });
   }
 
   share.addEventListener("click", async () => {
     try {
       await navigator.share({
-        title: t("Brushy Blocks · Daily Print {date}", { date: data.date }),
+        title: t("Brushy Blocks · {edition} {date}", { edition: edition(data.date), date: data.date }),
         text: resultText(),
         url: challengeUrl().href,
       });
