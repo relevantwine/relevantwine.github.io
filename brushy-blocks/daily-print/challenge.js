@@ -6,6 +6,7 @@ const tray = document.querySelector("#tray");
 const status = document.querySelector("#status");
 const undo = document.querySelector("#undo");
 const result = document.querySelector("#result");
+const install = document.querySelector(".install");
 const comparison = document.querySelector("#comparison");
 const share = document.querySelector("#share");
 const copy = document.querySelector("#copy");
@@ -228,6 +229,7 @@ function play(data) {
     }
     undo.disabled = !placements.length || solved;
     result.hidden = !solved;
+    install.hidden = solved;  // the result's install card takes over
     if (solved) {
       comparison.textContent = data.prints === 0
         ? `You finished in ${prints} prints. Challenge a friend!`

@@ -96,3 +96,24 @@ button:focus-visible, a:focus-visible { outline: 3px solid #34312d; outline-offs
 .result #copy { background: #eee1cb; margin-left: .35rem; }
 #share-status:empty { display: none; }
 .install { display: inline-block; margin-top: 1.3rem; color: inherit; text-underline-offset: .25em; }
+.promo {
+  margin: 1.4rem auto 0;
+  max-width: 25rem;
+  padding: 1.1rem 1rem 1.3rem;
+  border-radius: 1rem;
+  background: #fffaf0;
+  box-shadow: 0 .45rem #e8dcc5;
+}
+.promo-title { margin: 0 0 .4rem; font: 1.3rem/1.2 Bagel, system-ui, sans-serif; }
+.promo-text { margin: 0 0 1rem; color: #685e52; }
+.promo-button {
+  display: inline-block;
+  padding: .7rem 1.4rem;
+  border-radius: 2rem;
+  background: #ff6b57;
+  box-shadow: 0 .35rem #b84a3c;
+  color: #fff;
+  font: 1.15rem/1.2 Bagel, system-ui, sans-serif;
+  text-decoration: none;
+}
+.promo-button:active { transform: translateY(.25rem); box-shadow: 0 .1rem #b84a3c; }
