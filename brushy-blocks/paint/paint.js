@@ -333,7 +333,7 @@ function play(data) {
     $("meter").textContent = message || (ready ? t("Stamp ready: the next piece paints through blocks.")
       : final ? t("Final stretch: one line charges the stamp, lines splash paint.")
         : t("Stamp {charge}/{needed}: clear two lines to charge it.", { charge: board.charge, needed: board.chargeNeeded() }));
-    trayEl.replaceChildren(...tray.map((s, slot) => slotButton(s, slot, ready)));
+    if (!drag) trayEl.replaceChildren(...tray.map((s, slot) => slotButton(s, slot, ready)));  // kept while dragging
     const isStuck = stuck();
     $("stuck").hidden = !isStuck;
     $("keep").hidden = continued;
@@ -353,7 +353,8 @@ function play(data) {
     const graphic = shapeGraphic(SHAPES[s]);
     graphic.style.setProperty("--cell", `min(1.1rem, ${(4.9 / Math.max(...Board.size(SHAPES[s]))).toFixed(2)}rem)`);
     button.append(graphic);
-    button.addEventListener("click", () => { if (!drag) { selected = selected === slot ? -1 : slot; render(); } });
+    // A tap selects (endDrag); a click with no pointer (keyboard) selects here.
+    button.addEventListener("click", (event) => { if (event.detail === 0) { selected = selected === slot ? -1 : slot; render(); } });
     button.addEventListener("pointerdown", (event) => startDrag(event, slot));
     return button;
   }
@@ -380,10 +381,12 @@ function play(data) {
     if (board.charge === STAMP_COST) floating.classList.add("stamp");
     document.body.append(floating);
     drag = { slot, floating, w, h, moved: false, sx: event.clientX, sy: event.clientY, touch: event.pointerType !== "mouse" };
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* a synthetic pointer (ui test) */ }
-    event.currentTarget.addEventListener("pointermove", moveDrag);
-    event.currentTarget.addEventListener("pointerup", endDrag, { once: true });
-    event.currentTarget.addEventListener("pointercancel", endDrag, { once: true });
+    // On the window, not the button: the tray is redrawn while dragging, and the old button goes.
+    event.preventDefault();
+    event.currentTarget.classList.add("lifted");
+    window.addEventListener("pointermove", moveDrag);
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
     moveDrag(event);
   }
 
@@ -404,14 +407,20 @@ function play(data) {
     render();
   }
 
-  function endDrag(event) {
-    event.currentTarget.removeEventListener("pointermove", moveDrag);
+  function endDrag() {
+    window.removeEventListener("pointermove", moveDrag);
+    window.removeEventListener("pointerup", endDrag);
+    window.removeEventListener("pointercancel", endDrag);
+    if (!drag) return;
     const was = drag;
     drag = null;
     was.floating.remove();
     const target = preview;
     preview = null;
-    if (was.moved && target) drop(target.slot, target.x, target.y);
+    if (!was.moved) {
+      selected = selected === was.slot ? -1 : was.slot;  // a tap: then tap a square for the top-left
+      render();
+    } else if (target) drop(target.slot, target.x, target.y);
     else render();
   }
 
