@@ -39,6 +39,16 @@ const FR = {
   "Get Brushy Blocks on Google Play": "Brushy Blocks sur Google Play",
   "Piece {number}": "Pièce {number}",
   "Row {row}, column {column}": "Ligne {row}, colonne {column}",
+  // Picture of the week (the weekly page)
+  "Picture of the week": "Image de la semaine",
+  "Same pieces for everyone, in the same order. Fewest moves wins.": "Mêmes pièces pour tout le monde, dans le même ordre. Le moins de coups gagne.",
+  "{dates} · the same pieces for everyone": "{dates} · les mêmes pièces pour tous",
+  "A friend painted it in {moves} moves with these pieces. Your turn!": "Un ami l’a peinte en {moves} coups avec ces pièces. À vous !",
+  "Your best this week: {moves} moves.": "Votre record de la semaine : {moves} coups.",
+  "New best this week!": "Nouveau record de la semaine !",
+  "I painted the Picture of the week, {name}, in {moves} moves. Same pieces for everyone: can you beat me?": "J’ai peint l’Image de la semaine, {name}, en {moves} coups. Mêmes pièces pour tout le monde : ferez-vous mieux ?",
+  "A new Picture of the week every Monday, 225 more pictures and a Daily Print in the app.": "Une nouvelle Image de la semaine chaque lundi, 225 autres images et une Estampe du jour dans l’appli.",
+  "Play again for fewer moves": "Rejouer en moins de coups",
 };
 function t(text, values = {}) {
   let out = french && FR[text] ? FR[text] : text;
@@ -232,6 +242,74 @@ class Board {
   }
 }
 
+// ── Picture of the week (scripts/paint/weekly.gd): the same pieces for everyone ─────────────────
+// window.WEEKS (weeks.js, written by Godot) holds every vetted week's picture and pieces as letters.
+const LINK_DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const CLEAR = -1;
+function weekOf(day) { return Math.floor((day + 3) / 7); }  // weeks start on Monday, UTC
+function thisWeek() { return weekOf(Math.floor(Date.now() / 86400000)); }
+// "Dec 21 – 27" / "21 – 27 déc." (the app's dates_text).
+function weekDates(w) {
+  const day = (k) => new Date(((w * 7 - 3) + k) * 86400000);
+  const month = (d) => d.toLocaleDateString(french ? "fr-FR" : "en-US", { month: "short", timeZone: "UTC" });
+  const [a, b] = [day(0), day(6)];
+  const same = a.getUTCMonth() === b.getUTCMonth();
+  if (french) return same ? `${a.getUTCDate()} – ${b.getUTCDate()} ${month(b)}` : `${a.getUTCDate()} ${month(a)} – ${b.getUTCDate()} ${month(b)}`;
+  return same ? `${month(a)} ${a.getUTCDate()} – ${b.getUTCDate()}` : `${month(a)} ${a.getUTCDate()} – ${month(b)} ${b.getUTCDate()}`;
+}
+// A week's page data, in the paint page's shape plus its week and pieces; null if weeks.js lacks it.
+function weekData(w) {
+  const entry = (window.WEEKS?.weeks || []).find((e) => e.w === w);
+  if (!entry) return null;
+  return { level: 0, name: entry.name, fr: entry.fr, size: 12, palette: entry.palette, picture: entry.picture, moves: 0,
+    week: w, pieces: [...entry.pieces].map((c) => c.charCodeAt(0) - 65) };
+}
+// A run's moves in a link: two characters each (slot * 144 + y * 12 + x; 432 = the clear).
+function encodeLog(log) {
+  return log.map(([slot, x, y]) => { const v = slot === CLEAR ? 432 : slot * 144 + y * 12 + x; return LINK_DIGITS[v >> 6] + LINK_DIGITS[v & 63]; }).join("");
+}
+function decodeLog(text) {
+  const log = [];
+  for (let k = 0; k + 1 < text.length; k += 2) {
+    const v = LINK_DIGITS.indexOf(text[k]) * 64 + LINK_DIGITS.indexOf(text[k + 1]);
+    if (v < 0 || v > 432) return null;
+    log.push(v === 432 ? [CLEAR, 0, 0] : [Math.floor(v / 144), v % 12, Math.floor((v % 144) / 12)]);
+  }
+  return log;
+}
+// Plays a run's moves on the week's pieces: {board, tray, dealt, moves, cleared, ok (every move fit)}.
+function replayWeek(data, log) {
+  const board = new Board(data.size);
+  let dealt = 0, moves = 0, cleared = false, ok = true;
+  const deal = () => [0, 1, 2].map(() => data.pieces[dealt++ % data.pieces.length]);
+  let tray = deal();
+  for (const [slot, x, y] of log) {
+    if (slot === CLEAR) { if (cleared) { ok = false; break; } cleared = true; board.clearBlocks(); continue; }
+    if (!(slot >= 0 && slot <= 2) || tray[slot] === null || !board.canPlace(SHAPES[tray[slot]], x, y) || board.done()) { ok = false; break; }
+    board.place(SHAPES[tray[slot]], x, y);
+    tray[slot] = null;
+    moves++;
+    if (!board.done() && tray.every((s) => s === null)) tray = deal();
+  }
+  return { board, tray, dealt, moves, cleared, ok };
+}
+// A shared ?w= link: {week, moves (0 when they don't replay to a finished picture)}.
+function decodeWeek(payload) {
+  if (!payload || !/^[A-Za-z0-9_-]{1,4096}$/.test(payload)) return null;
+  try {
+    const json = new TextDecoder().decode(Uint8Array.from(atob(payload.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+    const link = JSON.parse(json);
+    const data = Number.isInteger(link.w) ? weekData(link.w) : null;
+    if (!data) return null;
+    const log = typeof link.l === "string" ? decodeLog(link.l) : null;
+    const run = log ? replayWeek(data, log) : null;
+    const verified = run && run.ok && run.board.done() && run.moves === Number(link.m);
+    return { week: link.w, moves: verified ? run.moves : 0 };
+  } catch { return null; }
+}
+function store(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; } }
+function keep(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* not kept */ } }
+
 // Pictures painted on this device (localStorage), by name.
 function painted() {
   try { return JSON.parse(localStorage.getItem("brushy-painted") || "[]"); } catch { return []; }
@@ -262,11 +340,21 @@ function play(data) {
   const boardEl = $("board"), trayEl = $("tray");
   const colorAt = (i) => "#" + data.palette[data.picture.charCodeAt(i) - 65];
   const name = french ? data.fr : data.name;
+  const weekly = Array.isArray(data.pieces);  // the Picture of the week: the week's pieces, in order
   let board, tray, moves, ease = 0, continued, selected = -1, drag = null, preview = null, message = "";
+  let dealt = 0, log = [], newBest = false;
 
-  $("subtitle").textContent = data.moves > 0
-    ? t("A friend painted it in {moves} moves. Your turn!", { moves: data.moves })
-    : t("Mystery picture · {size}×{size}", { size: n });
+  if (weekly) {
+    $("subtitle").textContent = data.moves > 0
+      ? t("A friend painted it in {moves} moves with these pieces. Your turn!", { moves: data.moves })
+      : t("{dates} · the same pieces for everyone", { dates: weekDates(data.week) });
+    document.querySelector("h1").textContent = t("Picture of the week");
+    document.querySelector(".rule").textContent = t("Same pieces for everyone, in the same order. Fewest moves wins.");
+  } else {
+    $("subtitle").textContent = data.moves > 0
+      ? t("A friend painted it in {moves} moves. Your turn!", { moves: data.moves })
+      : t("Mystery picture · {size}×{size}", { size: n });
+  }
   boardEl.style.setProperty("--size", n);
   const cells = [];
   for (let i = 0; i < n * n; i++) {
@@ -284,12 +372,31 @@ function play(data) {
     board.ease = ease;
     moves = 0;
     continued = false;
+    dealt = 0;
+    log = [];
+    newBest = false;
     tray = [null, null, null];
     deal();
   }
 
   function deal() {
-    tray = board.deal();
+    tray = weekly ? [0, 1, 2].map(() => data.pieces[dealt++ % data.pieces.length]) : board.deal();
+    render();
+  }
+
+  // The week's run, kept on this device so a closed tab picks up where it left off.
+  function saveRun() { if (weekly) keep("brushy-weekly-run", board.done() ? null : { w: data.week, log }); }
+  function resume() {
+    const saved = store("brushy-weekly-run", null);
+    if (!weekly || !saved || saved.w !== data.week || !Array.isArray(saved.log)) return;
+    const run = replayWeek(data, saved.log);
+    if (!run.ok || run.board.done()) return;
+    Object.assign(board, { charge: run.board.charge, occ: run.board.occ, painted: run.board.painted });
+    tray = run.tray;
+    dealt = run.dealt;
+    moves = run.moves;
+    continued = run.cleared;
+    log = saved.log;
     render();
   }
 
@@ -311,7 +418,9 @@ function play(data) {
     selected = -1;
     moves++;
     message = "";
+    log.push([slot, x, y]);
     if (!board.done() && tray.every((s) => s === null)) deal();
+    saveRun();
     render();
     return true;
   }
@@ -436,12 +545,23 @@ function play(data) {
     else render();
   }
 
-  $("keep").addEventListener("click", () => { continued = true; board.clearBlocks(); deal(); });
-  $("retry").addEventListener("click", () => { ease = Math.min(1, ease + 0.5); start(); });
+  $("keep").addEventListener("click", () => {
+    continued = true;
+    board.clearBlocks();
+    if (weekly) { log.push([CLEAR, 0, 0]); saveRun(); render(); } else deal();  // the week's tray stays
+  });
+  $("retry").addEventListener("click", () => { if (!weekly) ease = Math.min(1, ease + 0.5); start(); saveRun(); });
   $("again").addEventListener("click", () => start());
 
   function shareUrl() {
     const url = new URL(location.href);
+    if (weekly) {
+      const json = JSON.stringify({ v: 1, w: data.week, m: moves, l: encodeLog(log) });
+      url.search = "";
+      url.searchParams.set("w", btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+      url.hash = "";
+      return url;
+    }
     const json = JSON.stringify({ v: 1, level: data.level, name: data.name, fr: data.fr, size: n, palette: data.palette, picture: data.picture, moves });
     const bytes = new TextEncoder().encode(json);
     url.searchParams.set("p", btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
@@ -450,6 +570,7 @@ function play(data) {
   }
 
   function showWin() {
+    if (weekly) return showWeekWin();
     remember(data.name);
     const done = samples().filter((sample) => painted().includes(sample.name)).length;
     if (done > 0) {
@@ -463,6 +584,25 @@ function play(data) {
           : t("Your friend did it in {sent}. Try again?", { sent: data.moves });
     $("share").hidden = typeof navigator.share !== "function";
     $("next").hidden = nextPicture() === "";
+  }
+
+  function showWeekWin() {
+    const bests = store("brushy-weekly", {});
+    if (!newBest && !(bests[data.week] <= moves)) {
+      newBest = true;
+      bests[data.week] = moves;
+      keep("brushy-weekly", bests);
+    }
+    $("title").textContent = t("{name}!", { name });
+    $("result").textContent = (data.moves === 0 ? t("Painted in {moves} moves.", { moves })
+      : moves < data.moves ? t("You beat your friend: {moves} moves to {sent}!", { moves, sent: data.moves })
+        : moves === data.moves ? t("Same as your friend: {moves} moves!", { moves })
+          : t("Your friend did it in {sent}. Try again?", { sent: data.moves }))
+      + " " + (newBest ? t("New best this week!") : t("Your best this week: {moves} moves.", { moves: bests[data.week] }));
+    $("share").hidden = typeof navigator.share !== "function";
+    $("next").hidden = true;
+    $("again").textContent = t("Play again for fewer moves");
+    $("promo-title").textContent = t("A new Picture of the week every Monday, 225 more pictures and a Daily Print in the app.");
   }
 
   // The first sheet's pictures, one after another (a shared picture leads to the first of them).
@@ -486,7 +626,9 @@ function play(data) {
 
   $("share").addEventListener("click", async () => {
     try {
-      await navigator.share({ title: "Brushy Blocks", text: t("I painted {name} in {moves} moves. Can you do better?", { name, moves }), url: shareUrl().href });
+      const text = weekly ? t("I painted the Picture of the week, {name}, in {moves} moves. Same pieces for everyone: can you beat me?", { name, moves })
+        : t("I painted {name} in {moves} moves. Can you do better?", { name, moves });
+      await navigator.share({ title: "Brushy Blocks", text, url: shareUrl().href });
     } catch { /* closed */ }
   });
   $("copy").addEventListener("click", async () => {
@@ -500,7 +642,8 @@ function play(data) {
   });
 
   start();
-  return { board: () => board, tray: () => tray, moves: () => moves };
+  resume();
+  return { board: () => board, tray: () => tray, moves: () => moves, log: () => log };
 }
 
 if (!window.PAINT_TEST) {
@@ -510,6 +653,15 @@ if (!window.PAINT_TEST) {
   }
   const query = new URLSearchParams(location.search);
   let data;
-  try { data = decode(query.get("p") ?? document.body.dataset.sample); } catch { data = decode(document.body.dataset.sample); }
+  if (window.WEEKS) {
+    // The weekly page: a friend's week (?w=, with their moves if they replay) or this week's.
+    const shared = decodeWeek(query.get("w"));
+    const weeks = window.WEEKS.weeks;
+    const now = Math.min(Math.max(thisWeek(), weeks[0].w), weeks[weeks.length - 1].w);
+    data = weekData(shared ? shared.week : now);
+    data.moves = shared ? shared.moves : 0;
+  } else {
+    try { data = decode(query.get("p") ?? document.body.dataset.sample); } catch { data = decode(document.body.dataset.sample); }
+  }
   window.PAINT_GAME = play(data);
 }
