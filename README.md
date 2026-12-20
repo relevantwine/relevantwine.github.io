@@ -11,6 +11,7 @@ Served at https://relevantgames.fr (custom domain, `CNAME` on the GitHub repo).
 - `style.css`: shared styles. The palette and fonts (Barlow, Barlow Condensed) are the studio logo's.
 - `circles.js`: the small spinning-rings toy in the Circles section.
 - `brushy-blocks/daily-print/`: Brushy Blocks' Daily Print browser challenge, built by `brushy_blocks/tools/marketing/build_challenge.py` (copy its output over the folder). The home page borrows its Bagel Fat One font.
+- `inky-folds/daily/`: Inky Folds' Daily Fold in a browser (the app's own puzzles, a shared result's link plays that day with the sender's folds to beat), built by `inky_folds/tools/marketing/build_daily.py` (copy `build/web-daily/` over the folder; rebuild before its 150 days run out, with `--released` once the app is on Google Play).
 - `img/`: screenshots and icons (WebP, about 480px wide), `og.png` share card.
 - `favicon.svg`: the site icon (a real file, so Google Search can show it next to results).
 - `robots.txt`, `sitemap.xml`: for search engines. The sitemap lists both pages and the screenshots.

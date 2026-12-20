@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inky Folds: Daily Fold</title>
+<meta name="description" content="Fold the paper and the wet paint copies across. Make today's creature in as few folds as you can.">
+<meta property="og:title" content="Inky Folds: Daily Fold">
+<meta property="og:description" content="Fold the paper, the paint copies across. Can you make today's creature?">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://relevantgames.fr/inky-folds/daily/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#faf3e6">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="daily.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1><span class="ink">Inky</span> <span class="purple">Folds</span></h1>
+    <p class="sub" id="sub">Daily Fold</p>
+    <p class="friend" id="friend" hidden></p>
+  </header>
+  <section class="board">
+    <canvas id="paper" aria-label="The paper"></canvas>
+    <p class="count" id="count"></p>
+    <p class="toast" id="toast" data-i18n="howto">Hold a notch on a ruler to preview a fold. Let go to fold.</p>
+    <div class="buttons" id="play-buttons">
+      <button id="undo" class="btn sheet" data-i18n="undo">UNDO</button>
+      <button id="restart" class="btn sheet" data-i18n="restart">RESTART</button>
+    </div>
+  </section>
+  <section class="won" id="won" hidden>
+    <p class="made" data-i18n="made">you made</p>
+    <p class="name" id="name"></p>
+    <p class="bubble" id="voice"></p>
+    <p class="stars" id="stars"></p>
+    <p class="vs" id="vs" hidden></p>
+    <pre class="result" id="result"></pre>
+    <div class="buttons">
+      <button id="share" class="btn gold" data-i18n="share">SHARE</button>
+      <button id="copy" class="btn sheet" data-i18n="copy">COPY</button>
+    </div>
+    <p class="note" id="note"></p>
+    <div class="install">
+      <p class="install-title" data-i18n="install_title">A new creature every day</p>
+      <p class="install-text" data-i18n="install_text">Fold along a trail through nine places, collect every creature you make, and keep your streak, in the app.</p>
+      <a id="store" class="btn accent" href="#" data-i18n="install">GET IT ON GOOGLE PLAY</a>
+    </div>
+  </section>
+  <footer>
+    <a href="https://relevantgames.fr">Relevant Games</a>
+  </footer>
+</main>
+<script src="days.js"></script>
+<script src="daily.js"></script>
+</body>
+</html>
