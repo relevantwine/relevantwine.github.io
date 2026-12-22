@@ -8,6 +8,9 @@
   const NOTES = ["Merry Christmas!", "Happy New Year!", "Happy birthday!", "I love you", "Thank you!", "Guess who?"];
   // Pictures and notes that suit the month come first.
   const SEASONS = { 12: ["XMAS TREE", "GIFT", "SNOWMAN", "CANDY CANE"], 1: ["STAR", "SNOWMAN"], 2: ["HEART", "ROSE"], 10: ["GHOST", "HALLOWEEN"] };
+  Object.assign(FR, {
+    "Use two colours or more": "Deux couleurs minimum", "No links in the note": "Pas de lien dans le mot", "Copy the link above": "Copiez le lien ci-dessus",
+  });
   translatePage();
   const query = new URLSearchParams(location.search);
   const received = decodeSecret(query.get("s"));
@@ -28,7 +31,7 @@
   starters.sort((a, b) => rank(a) - rank(b));
   const toCells = (picture) => [...picture].map((c) => c.charCodeAt(0) - 65);
 
-  let cells, color = 4, filling = false, undo = [], stroke = null;
+  let cells, color = 4, filling = false, undo = [], stroke = null, said = "", saidTimer = 0;
   const draft = store("brushy-secret-draft", null);
   const good = Array.isArray(draft?.cells) && draft.cells.length === N * N && draft.cells.every((c) => Number.isInteger(c) && c >= 0 && c < SECRET_COLORS.length);
   cells = good ? draft.cells : toCells(starters[0].picture);
@@ -61,7 +64,7 @@
     $("notes").append(button);
   }
 
-  function remember() { undo.push([...cells]); if (undo.length > 60) undo.shift(); }
+  function remember() { $("link").hidden = true; undo.push([...cells]); if (undo.length > 60) undo.shift(); }
   function url() {
     const link = new URL(location.pathname, location.href);
     link.searchParams.set("s", encodeSecret(N, cells, $("note").value));
@@ -76,6 +79,9 @@
     const plain = new Set(cells).size < 2, linked = hasLink($("note").value);
     $("send-status").textContent = plain ? t("Use at least two colours, or there’s nothing to find.") : linked ? t("The note can’t hold a link.") : "";
     for (const id of ["send", "copy-secret"]) $(id).disabled = plain || linked;
+    // The button itself says why it waits, or what it just did: it is the one thing always in sight.
+    $("send").textContent = plain ? t("Use two colours or more") : linked ? t("No links in the note") : said || t("Send to a friend");
+    if (!$("link").hidden) $("link").value = url();
     for (const [id, href] of [["whatsapp", "https://wa.me/?text=" + encodeURIComponent(words() + " " + url())], ["try", url()]]) {
       if (plain || linked) $(id).removeAttribute("href"); else $(id).href = href;
     }
@@ -122,19 +128,29 @@
   $("clear").addEventListener("click", () => { remember(); cells = new Array(N * N).fill(SKY); if (color === SKY) color = BLACK; render(); });
   $("note").addEventListener("input", render);
 
+  // On the Send button for a moment.
+  function say(text) {
+    said = text;
+    clearTimeout(saidTimer);
+    saidTimer = setTimeout(() => { said = ""; render(); }, 2500);
+    render();
+  }
   async function copy() {
     try {
       await navigator.clipboard.writeText(words() + " " + url());
-      $("send-status").textContent = t("Link copied.");
-    } catch {
-      history.replaceState(null, "", url());
-      $("send-status").textContent = t("Copy the link from your address bar.");
+      say(t("Link copied."));
+    } catch {  // an in-app browser may refuse: show the link, selected, to copy by hand
+      $("link").hidden = false;
+      $("link").value = url();
+      $("link").focus();
+      $("link").select();
+      say(t("Copy the link above"));
     }
   }
   $("copy-secret").addEventListener("click", copy);
   $("send").addEventListener("click", async () => {
     if (typeof navigator.share !== "function") return copy();
-    try { await navigator.share({ text: words(), url: url() }); } catch { /* closed */ }
+    try { await navigator.share({ text: words(), url: url() }); } catch (error) { if (error?.name !== "AbortError") await copy(); }
   });
   render();
   window.SECRET_EDITOR = { url, cells: () => cells };
