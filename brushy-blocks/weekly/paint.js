@@ -13,6 +13,7 @@ const FR = {
   "{pct}% painted": "{pct} % peinte",
   "{moves} moves": "{moves} coups",
   "1 move": "1 coup",
+  "A dot: there’s still picture to paint under that block.": "Un point : il reste de l’image à peindre sous ce bloc.",
   "Stamp ready: the next piece paints through blocks.": "Tampon prêt : la pièce suivante peint à travers les blocs.",
   "Stamp {charge}/{needed}: clear two lines to charge it.": "Tampon {charge}/{needed} : deux lignes le chargent.",
   "Final stretch: one line charges the stamp, lines splash paint.": "Fin proche : une ligne charge le tampon, les lignes éclaboussent.",
@@ -428,6 +429,23 @@ function play(data) {
     boardEl.append(cell);
     cells.push(cell);
   }
+  // As in the game: the edges count the squares each column and row still has to paint.
+  const frame = document.createElement("div"), counters = [[], []];
+  frame.className = "frame";
+  frame.style.setProperty("--size", n);
+  boardEl.replaceWith(frame);
+  for (const [side, edge] of [["columns", counters[0]], ["rows", counters[1]]]) {
+    const line = document.createElement("div");
+    line.className = "counters " + side;
+    line.setAttribute("aria-hidden", "true");
+    for (let k = 0; k < n; k++) edge.push(line.appendChild(document.createElement("span")));
+    frame.append(line);
+  }
+  frame.append(boardEl);
+  const legend = document.createElement("p");
+  legend.className = "legend";
+  legend.append(document.createElement("i"), t("A dot: there’s still picture to paint under that block."));
+  trayEl.after(legend);
 
   function start() {
     board = new Board(n);
@@ -520,6 +538,13 @@ function play(data) {
       cell.classList.toggle("line", lines.has(i));
       cell.classList.toggle("target", opening && (i === board.idx(gap.x, gap.y) || i === board.idx(gap.x + 1, gap.y)));
     });
+    counters.forEach((edge, side) => edge.forEach((counter, k) => {
+      let left = 0;
+      for (let j = 0; j < n; j++) left += 1 - board.painted[side === 0 ? board.idx(k, j) : board.idx(j, k)];
+      counter.textContent = left === 0 ? "✓" : left;
+      counter.className = left === 0 ? "full" : left <= 3 ? "few" : "";
+    }));
+    frame.classList.toggle("won", won);
     boardEl.classList.toggle("won", won);
     const pct = Math.round(100 * board.paintedCount() / (n * n));
     $("bar").style.width = pct + "%";

@@ -40,7 +40,29 @@ h1 { margin: .45rem 0 .25rem; font: clamp(1.4rem, 6vw, 2.1rem)/1.15 Bagel, syste
   content: ""; position: absolute; inset: 0; border-radius: 18%;
   background: var(--block); box-shadow: inset 0 -3px #45506b, inset 0 3px #ffffff33;
 }
-.cell.painted.block::after { opacity: .92; }
+/* paint_game.gd _hole(): a dot on a block = unpainted canvas under it. */
+.cell.block:not(.painted)::before {
+  content: ""; position: absolute; z-index: 1; left: 36%; top: 32%; width: 28%; height: 28%; border-radius: 50%;
+  background: var(--blank); box-shadow: 0 0 0 1.5px #3e465b;
+}
+/* While dragging: the colour a drop would paint here. */
+.cell.line:not(.painted)::before {
+  content: ""; position: absolute; z-index: 1; inset: 12%; width: auto; height: auto; border-radius: 18%;
+  background: var(--paint); box-shadow: none; opacity: .75;
+}
+.frame { display: grid; grid-template-columns: 1.35rem minmax(0, 1fr); width: min(100%, 26.35rem); margin: 0 auto; }
+.frame.won { display: block; width: min(100%, 25rem); }
+.frame.won .counters { display: none; }
+.counters { display: grid; gap: 3px; place-items: center; color: #70695e; font: .85rem/1 Bagel, system-ui, sans-serif; }
+.columns { grid-column: 2; grid-template-columns: repeat(var(--size), minmax(0, 1fr)); height: 1.35rem; padding: 0 .4rem; }
+.rows { grid-column: 1; grid-template-rows: repeat(var(--size), minmax(0, 1fr)); padding: .4rem 0; }
+.counters .few { color: var(--ink); font-size: 1rem; }
+.counters .full { width: 1rem; height: 1rem; border-radius: 50%; background: #3cc48a; color: #fff; font: 700 .7rem/1rem system-ui, sans-serif; text-align: center; }
+.legend { margin: .7rem 0 0; color: var(--soft); font-size: .88rem; }
+.legend i {
+  display: inline-block; position: relative; width: 1.1rem; height: 1.1rem; margin-right: .45rem; border-radius: 18%; vertical-align: -.22rem;
+  background: radial-gradient(circle at 50% 46%, var(--blank) 0 19%, #3e465b 21% 27%, var(--block) 29%); box-shadow: inset 0 -2px #45506b;
+}
 .cell.ghost::after { content: ""; position: absolute; inset: 0; border-radius: 18%; background: #5f6c8c88; }
 .cell.line { outline: 3px solid #ffffffaa; outline-offset: -3px; }
 #meter { min-height: 1.3rem; margin: .8rem 0 .5rem; font-size: .95rem; padding: .45rem .8rem; border-radius: 1rem; background: var(--deep); }
