@@ -49,6 +49,28 @@ const FR = {
   "I painted the Picture of the week, {name}, in {moves} moves. Same pieces for everyone: can you beat me?": "J’ai peint l’Image de la semaine, {name}, en {moves} coups. Mêmes pièces pour tout le monde : ferez-vous mieux ?",
   "A new Picture of the week every Monday, 225 more pictures and a Daily Print in the app.": "Une nouvelle Image de la semaine chaque lundi, 225 autres images et une Estampe du jour dans l’appli.",
   "Play again for fewer moves": "Rejouer en moins de coups",
+  // The secret picture page (tools/marketing/secret/)
+  "Drag a piece onto the grid. A full line paints what’s hidden there.": "Glissez une pièce sur la grille. Une ligne pleine peint ce qu’elle cache.",
+  "Drag the first piece onto the gold squares.": "Glissez la première pièce sur les cases dorées.",
+  "A friend hid a picture for you": "Un ami a caché une image pour vous",
+  "What is it?": "Qu’est-ce que c’est ?",
+  "Ta-da!": "Et voilà !",
+  "Revealed in {moves} moves.": "Révélée en {moves} coups.",
+  "Hide a picture for a friend": "Cachez une image pour un ami",
+  "Hide one for a friend": "Cachez-en une pour un ami",
+  "Your turn: hide one back": "À vous : cachez-en une aussi",
+  "Hide your own picture for a friend": "Cachez votre propre image pour un ami",
+  "Draw something tiny. Your friend plays to reveal it.": "Dessinez une petite image. Votre ami joue pour la révéler.",
+  "Start from a picture, or draw your own": "Partez d’une image ou dessinez la vôtre",
+  "Undo": "Annuler", "Fill": "Remplir", "Clear": "Effacer",
+  "A secret note, shown once it’s painted (optional)": "Un mot secret, montré une fois l’image peinte (facultatif)",
+  "Merry Christmas!": "Joyeux Noël !", "Happy New Year!": "Bonne année !", "Happy birthday!": "Joyeux anniversaire !",
+  "I love you": "Je t’aime", "Thank you!": "Merci !", "Guess who?": "Devine qui c’est ?",
+  "Send to a friend": "Envoyer à un ami", "See what your friend sees": "Voir ce que votre ami verra",
+  "I hid a picture for you. Clear the lines to see what it is:": "J’ai caché une image pour toi. Complète les lignes pour la découvrir :",
+  "Use at least two colours, or there’s nothing to find.": "Utilisez au moins deux couleurs, sinon il n’y a rien à trouver.",
+  "The note can’t hold a link.": "Le mot ne peut pas contenir de lien.",
+  "This link doesn’t hold a picture. Hide one of your own!": "Ce lien ne contient pas d’image. Cachez la vôtre !",
 };
 function t(text, values = {}) {
   let out = french && FR[text] ? FR[text] : text;
@@ -334,6 +356,37 @@ function decode(payload) {
     size, palette, picture, moves: Math.max(0, Number(data.moves) || 0) };
 }
 
+// ── Secret pictures (tools/marketing/secret/): drawn by a player, carried whole by the link ─────
+// ?s= is the version (1), the size, one letter per square (A = SECRET_COLORS[0]) and, after a dot,
+// the note in base64url. SECRET_COLORS is the game's palette (pictures.gd COLORS, checked by the
+// build): append only, or pictures already sent change colour.
+const SECRET_COLORS = ["ffc6a5", "9fd6ff", "b5e69b", "c9b6ff", "ff5a5f", "ff9aa2", "ff9f40", "ffd23f", "4cc46a", "a5e887",
+  "3a86ff", "8ecbff", "8f6bff", "ffb3de", "2b2a33", "ffffff", "9c6644", "d9a066", "b9c0cc"];
+const NOTE_MAX = 80;
+// One line of plain text, never a link: anyone can write a note that shows on this site.
+function hasLink(note) { return /:\/\/|www\.|[^\s.]\.[a-z]{2,}(\/|\s|$)/i.test(note); }
+function cleanNote(note) {
+  const text = [...String(note).replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+/gu, " ").replace(/\s+/g, " ").trim()].slice(0, NOTE_MAX).join("").trim();
+  return hasLink(text) ? "" : text;
+}
+function encodeSecret(size, cells, note) {
+  const text = cleanNote(note);
+  const tail = text ? "." + btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "";
+  return `1${String.fromCharCode(65 + size)}${cells.map((c) => String.fromCharCode(65 + c)).join("")}${tail}`;
+}
+// A link's picture in the paint page's shape plus {secret, note}; null when it doesn't hold one.
+function decodeSecret(payload) {
+  const parts = /^1([G-K])([A-Z]{36,100})(?:\.([A-Za-z0-9_-]{1,480}))?$/.exec(payload || "");
+  if (!parts) return null;
+  const size = parts[1].charCodeAt(0) - 65, picture = parts[2];
+  if (picture.length !== size * size || [...picture].some((c) => c.charCodeAt(0) - 65 >= SECRET_COLORS.length)) return null;
+  let note = "";
+  try {
+    if (parts[3]) note = cleanNote(new TextDecoder().decode(Uint8Array.from(atob(parts[3].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+  } catch { /* the picture still plays without its note */ }
+  return { level: 0, name: "", fr: "", size, palette: SECRET_COLORS, picture, moves: 0, secret: true, note };
+}
+
 function play(data) {
   const n = data.size;
   const $ = (id) => document.getElementById(id);
@@ -343,8 +396,16 @@ function play(data) {
   const weekly = Array.isArray(data.pieces);  // the Picture of the week: the week's pieces, in order
   let board, tray, moves, ease = 0, continued, selected = -1, drag = null, preview = null, message = "";
   let dealt = 0, log = [], newBest = false;
+  // A secret picture's player has usually never seen the game: it opens like the app's first level
+  // (one domino completes a row and a column), deals light pieces and never runs out of clears.
+  const secret = data.secret === true;
+  const gap = { x: (n >> 1) - 1, y: n >> 1 };
+  let opening = false;
 
-  if (weekly) {
+  if (secret) {
+    $("subtitle").textContent = t("A friend hid a picture for you");
+    document.querySelector("h1").textContent = t("What is it?");
+  } else if (weekly) {
     $("subtitle").textContent = data.moves > 0
       ? t("A friend painted it in {moves} moves with these pieces. Your turn!", { moves: data.moves })
       : t("{dates} · the same pieces for everyone", { dates: weekDates(data.week) });
@@ -376,6 +437,18 @@ function play(data) {
     log = [];
     newBest = false;
     tray = [null, null, null];
+    if (secret) {
+      board.help = 1;
+      board.ease = 1;
+      for (let k = 0; k < n; k++) {
+        if (k !== gap.x && k !== gap.x + 1) board.occ[board.idx(k, gap.y)] = 1;
+        if (k !== gap.y) board.occ[board.idx(gap.x, k)] = 1;
+      }
+      opening = true;
+      tray = [1, 9, 11];
+      render();
+      return;
+    }
     deal();
   }
 
@@ -417,6 +490,7 @@ function play(data) {
     tray[slot] = null;
     selected = -1;
     moves++;
+    opening = false;
     message = "";
     log.push([slot, x, y]);
     if (!board.done() && tray.every((s) => s === null)) deal();
@@ -443,6 +517,7 @@ function play(data) {
       cell.classList.toggle("final", final && board.painted[i] === 0);
       cell.classList.toggle("ghost", ghost.has(i));
       cell.classList.toggle("line", lines.has(i));
+      cell.classList.toggle("target", opening && (i === board.idx(gap.x, gap.y) || i === board.idx(gap.x + 1, gap.y)));
     });
     boardEl.classList.toggle("won", won);
     const pct = Math.round(100 * board.paintedCount() / (n * n));
@@ -451,13 +526,14 @@ function play(data) {
     $("moves").textContent = t("{moves} moves", { moves });
     const ready = board.charge === STAMP_COST;
     $("meter").classList.toggle("ready", ready);
-    $("meter").textContent = message || (ready ? t("Stamp ready: the next piece paints through blocks.")
+    $("meter").textContent = message || (opening ? t("Drag the first piece onto the gold squares.")
+      : moves === 0 && !weekly ? t("Drag a piece onto the grid. A full line paints what’s hidden there.") : ready ? t("Stamp ready: the next piece paints through blocks.")
       : final ? t("Final stretch: one line charges the stamp, lines splash paint.")
         : t("Stamp {charge}/{needed}: clear two lines to charge it.", { charge: board.charge, needed: board.chargeNeeded() }));
     if (!drag) trayEl.replaceChildren(...tray.map((s, slot) => slotButton(s, slot, ready)));  // kept while dragging
     const isStuck = stuck();
     $("stuck").hidden = !isStuck;
-    $("keep").hidden = continued;
+    $("keep").hidden = continued && !secret;
     $("play").hidden = won;
     $("won").hidden = !won;
     if (won) showWin();
@@ -571,6 +647,12 @@ function play(data) {
 
   function showWin() {
     if (weekly) return showWeekWin();
+    if (secret) {
+      for (const element of [document.querySelector("h1"), document.querySelector(".rule"), document.querySelector(".hud")]) element.hidden = true;
+      $("title").textContent = data.note || t("Ta-da!");
+      $("result").textContent = t("Revealed in {moves} moves.", { moves });
+      return;
+    }
     remember(data.name);
     const done = samples().filter((sample) => painted().includes(sample.name)).length;
     if (done > 0) {
@@ -646,11 +728,14 @@ function play(data) {
   return { board: () => board, tray: () => tray, moves: () => moves, log: () => log };
 }
 
-if (!window.PAINT_TEST) {
-  if (french) {
-    document.documentElement.lang = "fr";
-    for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.textContent.trim());
-  }
+function translatePage() {
+  if (!french) return;
+  document.documentElement.lang = "fr";
+  for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.textContent.trim());
+}
+
+if (!window.PAINT_TEST && document.body.dataset.starters === undefined) {
+  translatePage();
   const query = new URLSearchParams(location.search);
   let data;
   if (window.WEEKS) {

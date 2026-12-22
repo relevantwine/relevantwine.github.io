@@ -14,6 +14,7 @@ const FR = {
   "Get it on Google Play": "Disponible sur Google Play",
   "Get Brushy Blocks on Google Play": "Brushy Blocks sur Google Play",
   "Or paint a hidden picture in your browser": "Ou peignez une image cachée dans votre navigateur",
+  "Hide your own picture for a friend": "Cachez votre propre image pour un ami",
   "{date} · Shared score {prints} prints": "{date} · Score partagé : {prints} tampons",
   "Can you match {prints} prints?": "Égalerez-vous ses {prints} tampons ?",
   "Row {row}, column {column}": "Ligne {row}, colonne {column}",
