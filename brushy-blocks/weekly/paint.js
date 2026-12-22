@@ -12,6 +12,7 @@ const FR = {
   "A friend painted it in {moves} moves. Your turn!": "Un ami l’a peinte en {moves} coups. À vous !",
   "{pct}% painted": "{pct} % peinte",
   "{moves} moves": "{moves} coups",
+  "1 move": "1 coup",
   "Stamp ready: the next piece paints through blocks.": "Tampon prêt : la pièce suivante peint à travers les blocs.",
   "Stamp {charge}/{needed}: clear two lines to charge it.": "Tampon {charge}/{needed} : deux lignes le chargent.",
   "Final stretch: one line charges the stamp, lines splash paint.": "Fin proche : une ligne charge le tampon, les lignes éclaboussent.",
@@ -523,7 +524,7 @@ function play(data) {
     const pct = Math.round(100 * board.paintedCount() / (n * n));
     $("bar").style.width = pct + "%";
     $("pct").textContent = t("{pct}% painted", { pct });
-    $("moves").textContent = t("{moves} moves", { moves });
+    $("moves").textContent = moves === 1 ? t("1 move") : t("{moves} moves", { moves });
     const ready = board.charge === STAMP_COST;
     $("meter").classList.toggle("ready", ready);
     $("meter").textContent = message || (opening ? t("Drag the first piece onto the gold squares.")
