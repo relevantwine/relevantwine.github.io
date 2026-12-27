@@ -5,7 +5,7 @@ Served at https://relevantgames.fr (custom domain, `CNAME` on the GitHub repo).
 
 ## Structure
 
-- `index.html`: the studio page. Masthead with the animated logo, then one section per game, each in that game's own look, newest first (Brushy Blocks, Bendy Fenders, Satisfying Circles Deluxe, Sliding Penguins), house rules, contact.
+- `index.html`: the studio page. Masthead with the animated logo, then one section per game, each in that game's own look, newest first (Greg Is 3 Raccoons, Brushy Blocks, Bendy Fenders, Satisfying Circles Deluxe, Sliding Penguins), house rules, contact.
 - `privacy-policy.html`: the privacy policy for all the games. Play Console and AdMob link to this exact URL, so don't rename it.
 - `app-ads.txt`: AdMob publisher line. AdMob reads it at the site root. Don't edit it.
 - `style.css`: shared styles. The palette and fonts (Barlow, Barlow Condensed) are the studio logo's.

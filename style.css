@@ -219,6 +219,62 @@ a { color: inherit; }
 .play-btn svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
 .play-btn:hover { transform: translateY(-2px); }
 
+/* ---------- Greg Is 3 Raccoons: the icon's sunburst, and a CV ----------
+   Colours and fonts (Lilita One, Fredoka) are the game's. HR has corrected the CV in red. */
+.greg {
+    --g-ink: #2a2b45; --g-paper: #fff6e3; --g-red: #c2302f; --g-green: #1f7a3f;
+    background-color: #ffc43d;
+    background-image: repeating-conic-gradient(from 0deg at 76% 46%, rgba(255, 238, 170, 0.5) 0 9deg, transparent 9deg 18deg);
+    color: var(--g-ink);
+    font-family: 'Fredoka', var(--body);
+    border-top: 3px solid var(--ink);
+}
+.greg .kicker { font-family: 'Fredoka', var(--body); font-weight: 600; letter-spacing: 0.1em; color: #6b3f0c; }
+.greg-title {
+    font: 400 clamp(2.9rem, 9vw, 5.2rem)/1.02 'Lilita One', var(--body);
+    color: #fff; margin-bottom: 22px;
+    -webkit-text-stroke: 0.17em var(--g-ink); paint-order: stroke fill;
+}
+.greg-new {
+    display: inline-block; vertical-align: 0.7em;
+    font: 400 1.05rem/1 'Lilita One', var(--body); text-transform: uppercase; letter-spacing: 0.05em;
+    -webkit-text-stroke: 0;
+    background: var(--g-red); color: #fff;
+    padding: 7px 12px; border-radius: 10px;
+    transform: rotate(4deg);
+}
+.greg .pitch { font-weight: 600; }
+
+.cv {
+    margin-top: 26px; padding: 16px 20px 10px; max-width: 31rem;
+    background: var(--g-paper); border: 3px solid var(--g-ink); border-radius: 14px;
+    box-shadow: 0 6px 0 var(--g-ink);
+    transform: rotate(-1deg);
+}
+.cv-name { padding-bottom: 10px; border-bottom: 3px solid var(--g-ink); }
+.cv-name b { font: 400 1.5rem/1 'Lilita One', var(--body); margin-right: 8px; }
+.cv dl > div {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: baseline;
+    padding: 8px 0; line-height: 1.3;
+}
+.cv dl > div + div { border-top: 2px dashed #dccfb2; }
+.cv dt { text-decoration: line-through; text-decoration-color: var(--g-red); text-decoration-thickness: 2px; }
+.cv dd { color: var(--g-red); font-weight: 600; }
+
+.greg-btn {
+    background: var(--g-green); color: #fff; border-radius: 16px;
+    box-shadow: 0 5px 0 #13532a;
+    font-family: 'Lilita One', var(--body); font-weight: 400; font-size: 1.2rem;
+}
+.greg-btn:hover { box-shadow: 0 7px 0 #13532a; }
+.greg-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #13532a; }
+.game-copy > .greg-note { margin-top: 26px; font-size: 0.97rem; max-width: 32rem; }
+
+.greg-shots img { border-radius: 18px; border: 4px solid var(--g-ink); background: var(--g-ink); }
+/* three in a coat: the middle one is taller */
+.greg-shots figure:nth-child(2) { transform: translateY(-26px); }
+@media (max-width: 899px) { .greg-shots { margin-top: 20px; } }
+
 /* ---------- Brushy Blocks: paint on paper ----------
    The game's palette (scripts/common/pal.gd) and its title font, already on this site for the Daily Print page.
    The hatching is the game's unpainted canvas. */
@@ -239,13 +295,6 @@ a { color: inherit; }
 .brushy-title {
     font: 400 clamp(2.8rem, 9vw, 5.2rem)/1 'Bagel Fat One', var(--body);
     color: var(--b-ink); margin-bottom: 22px;
-}
-.brushy-new {
-    display: inline-block; vertical-align: 0.6em;
-    font: 700 1rem/1 var(--body); text-transform: uppercase; letter-spacing: 0.08em;
-    background: var(--b-gold); color: var(--b-ink);
-    padding: 7px 12px; border-radius: 8px; box-shadow: 0 3px 0 #d99a1c;
-    transform: rotate(-4deg);
 }
 .brushy .pitch { font-weight: 600; }
 
